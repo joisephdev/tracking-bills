@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build output and test coverage
+dist/
+coverage/
+.nyc_output/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases and runtime data
+data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+
+# Logs and temporary files
+*.log
+logs/
+tmp/
+.tmp/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local tool configuration and machine overlays
+.commandcode/
+.agents/kyro/local.json
+.agents/kyro/kyro.json
+.agents/kyro/*.lock
+.agents/kyro/*.lock/

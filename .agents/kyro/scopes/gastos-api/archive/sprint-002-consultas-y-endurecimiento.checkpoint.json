@@ -1,0 +1,594 @@
+{
+  "schemaVersion": 1,
+  "kind": "kyro.sprint-close-checkpoint",
+  "checkpointId": "624cfb569d1abe38a3952d08dd7cc4cdc6114cd299b5f338911ea3f0323c20bd",
+  "createdAt": "2026-07-31T15:58:16.666Z",
+  "identity": {
+    "scope": "gastos-api",
+    "sprintN": 2,
+    "sprintSlug": "consultas-y-endurecimiento"
+  },
+  "close": {
+    "outcome": "shipped",
+    "note": "Sprint 2 cerrado; el MVP actual de la API REST/JSON queda entregado. Antes de exposición pública, revisar autenticación, autorización, TLS y límites operativos.",
+    "summary": "Sprint 2 entregó listado paginado, filtros por fecha y categoría, contrato documentado y cobertura de regresión y seguridad.",
+    "recommendations": [
+      "Antes de publicar la API fuera de un entorno local o privado, implementar autenticación/autorización, TLS, rate limiting y gestión de secretos."
+    ],
+    "learnings": [
+      "Los escenarios Kyro deben cubrir todos los requisitos activos; añadirlos durante la planificación evita observaciones semánticas al cierre.",
+      "La suite de integración debe preservar regresiones de creación, recuperación, validación, listado y filtros al ampliar el contrato REST."
+    ]
+  },
+  "paths": {
+    "legacySnapshot": ".agents/kyro/scopes/gastos-api/archive/sprint-002-consultas-y-endurecimiento.json",
+    "narrative": ".agents/kyro/scopes/gastos-api/archive/sprint-002-consultas-y-endurecimiento.md"
+  },
+  "beforeClose": {
+    "schemaVersion": 4,
+    "scope": "gastos-api",
+    "title": "API REST/JSON para registrar y consultar gastos personales",
+    "status": "planning",
+    "objective": "Construir una API REST/JSON single-owner que permita registrar, persistir y consultar gastos personales de forma confiable y extensible.",
+    "successCriteria": [
+      "Un cliente HTTP puede crear un gasto válido con fecha, monto decimal positivo, moneda y categoría, y recibe una respuesta 201 con un identificador estable.",
+      "Un gasto creado permanece disponible mediante consulta por ID y listado después de reiniciar el servicio.",
+      "El listado permite filtrar por rango de fechas y categoría, con ordenamiento estable y paginación.",
+      "Los datos inválidos producen errores JSON consistentes sin persistir registros parciales.",
+      "La API queda documentada y cubierta por pruebas de integración para los flujos felices y de error."
+    ],
+    "spec": {
+      "requirements": [
+        {
+          "id": "R1",
+          "statement": "La API debe crear gastos mediante HTTP REST/JSON validando fecha de ocurrencia, monto decimal positivo, moneda y categoría.",
+          "priority": "must",
+          "rationale": "El registro estructurado es el flujo principal del MVP y debe evitar datos financieros incompletos o imprecisos."
+        },
+        {
+          "id": "R2",
+          "statement": "La API debe persistir cada gasto de forma durable y permitir recuperarlo por un identificador único y estable.",
+          "priority": "must",
+          "rationale": "El valor del producto depende de que los gastos no se pierdan y puedan consultarse después."
+        },
+        {
+          "id": "R3",
+          "statement": "La API debe listar gastos con filtros por rango de fechas y categoría, ordenamiento estable y paginación.",
+          "priority": "must",
+          "rationale": "La consulta básica permite revisar los gastos y prepara el consumo por una futura UI."
+        },
+        {
+          "id": "R4",
+          "statement": "La API debe devolver errores JSON consistentes para entradas inválidas, recursos inexistentes y fallos de persistencia, sin crear datos parciales.",
+          "priority": "must",
+          "rationale": "Un cliente futuro necesita guiar al usuario con errores previsibles y confiables."
+        },
+        {
+          "id": "R5",
+          "statement": "El contrato HTTP y la ejecución local deben estar documentados y verificados mediante pruebas de integración y contrato.",
+          "priority": "must",
+          "rationale": "No habrá UI en esta fase; la claridad y verificabilidad del API son el principal criterio de consumo."
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "S1",
+          "requirement": "R3",
+          "given": "Existen varios gastos persistidos",
+          "when": "El cliente consulta GET /expenses sin filtros",
+          "then": "La API devuelve 200 con una colección JSON paginada en un orden estable"
+        },
+        {
+          "id": "S2",
+          "requirement": "R3",
+          "given": "No existen gastos que coincidan con la consulta",
+          "when": "El cliente consulta GET /expenses",
+          "then": "La API devuelve 200 con una lista vacía y metadatos de paginación coherentes"
+        },
+        {
+          "id": "S3",
+          "requirement": "R5",
+          "given": "El cliente conoce el contrato documentado",
+          "when": "Envía page/limit válidos o consulta los ejemplos del endpoint",
+          "then": "Puede interpretar la colección, sus metadatos, sus límites y los códigos HTTP sin leer código interno"
+        },
+        {
+          "id": "S4",
+          "requirement": "R3",
+          "given": "Existen gastos con fechas de ocurrencia diferentes",
+          "when": "El cliente envía dateFrom y/o dateTo",
+          "then": "La API incluye exactamente los gastos dentro del rango inclusivo documentado"
+        },
+        {
+          "id": "S5",
+          "requirement": "R3",
+          "given": "Existen gastos con categorías normalizadas diferentes",
+          "when": "El cliente envía category",
+          "then": "La API devuelve únicamente los gastos de esa categoría canónica"
+        },
+        {
+          "id": "S6",
+          "requirement": "R4",
+          "given": "El cliente envía filtros o paginación inválidos",
+          "when": "Consulta GET /expenses",
+          "then": "La API devuelve un error JSON estable y no interpreta silenciosamente parámetros ambiguos"
+        },
+        {
+          "id": "S7",
+          "requirement": "R1",
+          "given": "Existe un cliente del API",
+          "when": "Envía un gasto válido con fecha, monto decimal positivo, moneda y categoría",
+          "then": "La API responde 201 y conserva la representación del gasto sin pérdida de precisión"
+        },
+        {
+          "id": "S8",
+          "requirement": "R2",
+          "given": "Existe un gasto creado y persistido",
+          "when": "El cliente consulta su ID después de reiniciar el servicio",
+          "then": "La API devuelve el mismo gasto con su identificador estable"
+        }
+      ],
+      "nonGoals": [
+        "Construir UI web, móvil, chat o flujo conversacional.",
+        "Soportar múltiples usuarios, roles, equipos o compartir gastos.",
+        "Subir o almacenar fotografías y PDF, OCR, antivirus o gestión de archivos.",
+        "Presupuestos, alertas, conciliación bancaria, importaciones y reportes avanzados.",
+        "Conversión automática entre monedas."
+      ],
+      "openQuestions": []
+    },
+    "clarifications": [],
+    "conventions": [],
+    "adrs": [],
+    "roadmap": {
+      "plannedSprintCount": 2,
+      "sizingRationale": "Se separa la fundación del servicio, contrato y persistencia de la implementación/endurecimiento de los endpoints, para validar primero las decisiones de dominio y mantener cada sprint acotado.",
+      "sprints": [
+        {
+          "n": 1,
+          "slug": "fundacion-y-persistencia",
+          "title": "Fundación del servicio y persistencia de gastos",
+          "state": "closed"
+        },
+        {
+          "n": 2,
+          "slug": "consultas-y-endurecimiento",
+          "title": "Consultas, validación y contrato verificable",
+          "state": "active"
+        }
+      ]
+    },
+    "ledger": [
+      {
+        "n": 1,
+        "slug": "fundacion-y-persistencia",
+        "outcome": "shipped",
+        "closedAt": "2026-07-31",
+        "archive": "archive/sprint-001-fundacion-y-persistencia.md",
+        "snapshot": "archive/sprint-001-fundacion-y-persistencia.json",
+        "checkpoint": "archive/sprint-001-fundacion-y-persistencia.checkpoint.json",
+        "recommendations": [
+          "Planificar Sprint 2 para implementar GET /expenses con filtros por rango de fechas y categoría, ordenamiento estable y paginación.",
+          "Agregar escenarios de Kyro para R3 antes de ejecutar Sprint 2; el análisis actual reporta cobertura de escenario faltante para ese requisito."
+        ],
+        "checkpointSha256": "bbcc0e06356709d934bff72ef891182f5727750c1d695d32d989942a70bd7c17"
+      }
+    ],
+    "previousSprint": {
+      "n": 1,
+      "slug": "fundacion-y-persistencia",
+      "outcome": "shipped",
+      "summary": "Sprint 1 entregó la fundación REST/JSON, persistencia SQLite y creación/recuperación de gastos con validación y pruebas."
+    },
+    "activeSprint": {
+      "n": 2,
+      "slug": "consultas-y-endurecimiento",
+      "title": "Consultas, validación y contrato verificable",
+      "objective": "Completar la consulta de gastos mediante listado REST/JSON con filtros, ordenamiento estable y paginación, y dejar el contrato documentado y verificado con pruebas de integración.",
+      "status": "complete",
+      "phases": [
+        {
+          "id": "P1",
+          "title": "Listado y filtros de gastos",
+          "objective": "Exponer una colección de gastos consultable de forma determinista por fecha y categoría, reutilizando la persistencia y reglas del Sprint 1.",
+          "status": "done",
+          "tasks": [
+            {
+              "id": "T2.1",
+              "title": "Implementar listado de gastos",
+              "description": "Implementar GET /expenses como colección REST/JSON con respuesta paginable, ordenamiento estable y metadatos suficientes para que un cliente sepa cuántos resultados recibió y cómo continuar.",
+              "files_to_touch": [],
+              "context": "Incorpora la recomendación del Sprint 1 de implementar GET /expenses. Debe conservar la representación existente de expense, usar la fecha de ocurrencia para el orden de negocio y evitar respuestas no acotadas.",
+              "acceptance_criteria": [
+                "GET /expenses devuelve 200 con una colección JSON y metadatos de paginación documentados.",
+                "El orden predeterminado es estable y está documentado; dos consultas equivalentes producen el mismo orden mientras no cambien los datos.",
+                "La respuesta respeta límites de página y no carga una colección ilimitada en una sola respuesta.",
+                "Una colección sin resultados devuelve 200 con una lista vacía y metadatos coherentes, no 404 ni 500.",
+                "Las pruebas de integración cubren colección con datos, colección vacía, límites y orden estable."
+              ],
+              "depends_on": [],
+              "scenario_refs": [
+                "S1",
+                "S2",
+                "S3"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Se implementó GET /expenses paginado, con orden estable por fecha descendente e id ascendente, límites acotados y metadatos de continuación.",
+                "validation": [
+                  "npm test (15 pruebas aprobadas; listado con datos, colección vacía, límites y orden cubiertos)",
+                  "npm run build (tsc aprobado)"
+                ],
+                "files_changed": [
+                  "src/expenses/expense-repository.ts",
+                  "src/routes/expenses.ts",
+                  "tests/expenses.test.ts",
+                  "README.md"
+                ],
+                "notes": "Una corrección de compilación ajustó el tipado del resultado de SQLite.",
+                "by": "maker",
+                "recordedAt": "2026-07-31T15:48:20.176Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "GET /expenses devuelve 200 con una colección JSON y metadatos de paginación documentados.",
+                  "El orden predeterminado es estable y está documentado; dos consultas equivalentes producen el mismo orden mientras no cambien los datos.",
+                  "La respuesta respeta límites de página y no carga una colección ilimitada en una sola respuesta.",
+                  "Una colección sin resultados devuelve 200 con una lista vacía y metadatos coherentes, no 404 ni 500.",
+                  "Las pruebas de integración cubren colección con datos, colección vacía, límites y orden estable."
+                ],
+                "findings": [],
+                "by": "checker",
+                "reviewedAt": "2026-07-31T15:48:20.290Z"
+              }
+            },
+            {
+              "id": "T2.2",
+              "title": "Agregar filtros por fecha y categoría",
+              "description": "Extender GET /expenses con filtros por fecha inicial/final y categoría normalizada, validando parámetros de consulta y aplicando los filtros en la persistencia sin romper la paginación ni el ordenamiento.",
+              "files_to_touch": [],
+              "context": "Incorpora la recomendación del Sprint 1 de soportar rango de fechas y categoría. La fecha filtrada es date de ocurrencia, no createdAt; la categoría compara el valor canónico normalizado del gasto.",
+              "acceptance_criteria": [
+                "Un filtro de fecha inicial incluye gastos desde ese día y un filtro final incluye gastos hasta ese día, según la semántica documentada.",
+                "Un filtro de categoría devuelve únicamente coincidencias con el valor normalizado esperado.",
+                "Los filtros pueden combinarse con paginación y mantienen el orden estable.",
+                "Rangos inválidos, fechas mal formadas, categorías vacías y parámetros de paginación inválidos devuelven errores JSON consistentes sin ejecutar consultas ambiguas.",
+                "Las pruebas cubren cada filtro por separado, combinación de filtros, ausencia de coincidencias y límites del rango."
+              ],
+              "depends_on": [
+                "T2.1"
+              ],
+              "scenario_refs": [
+                "S4",
+                "S5",
+                "S6"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Se añadieron filtros inclusivos dateFrom/dateTo y category normalizada a GET /expenses; se validan rangos y parámetros antes de consultar y se conserva orden y paginación.",
+                "validation": [
+                  "npm test (20 pruebas aprobadas; filtros individuales/combinados, sin coincidencias, rangos y paginación cubiertos)",
+                  "npm run build (tsc aprobado)"
+                ],
+                "files_changed": [
+                  "src/expenses/expense-repository.ts",
+                  "src/routes/expenses.ts",
+                  "tests/expenses.test.ts",
+                  "README.md"
+                ],
+                "notes": "Una corrección vinculó explícitamente filtros opcionales como NULL en SQLite.",
+                "by": "maker",
+                "recordedAt": "2026-07-31T15:49:23.505Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "Un filtro de fecha inicial incluye gastos desde ese día y un filtro final incluye gastos hasta ese día, según la semántica documentada.",
+                  "Un filtro de categoría devuelve únicamente coincidencias con el valor normalizado esperado.",
+                  "Los filtros pueden combinarse con paginación y mantienen el orden estable.",
+                  "Rangos inválidos, fechas mal formadas, categorías vacías y parámetros de paginación inválidos devuelven errores JSON consistentes sin ejecutar consultas ambiguas.",
+                  "Las pruebas cubren cada filtro por separado, combinación de filtros, ausencia de coincidencias y límites del rango."
+                ],
+                "findings": [],
+                "by": "checker",
+                "reviewedAt": "2026-07-31T15:49:23.622Z"
+              }
+            }
+          ]
+        },
+        {
+          "id": "P2",
+          "title": "Contrato, errores y regresión",
+          "objective": "Asegurar que el endpoint de colección sea consumible, resistente a entradas inválidas y cubierto junto con los flujos existentes.",
+          "status": "done",
+          "tasks": [
+            {
+              "id": "T2.3",
+              "title": "Documentar y endurecer el contrato de consultas",
+              "description": "Actualizar README y pruebas de contrato con rutas, parámetros, ejemplos, códigos de error y límites del MVP; revisar regresiones en salud, 404, creación y recuperación, y dejar la suite ejecutable desde un entorno limpio.",
+              "files_to_touch": [],
+              "context": "Incorpora la recomendación de agregar escenarios Kyro para R3 y resuelve la observación de análisis A001. No agregar UI, uploads, multiusuario, conversión monetaria ni autenticación remota como parte de este sprint.",
+              "acceptance_criteria": [
+                "La documentación describe GET /expenses, parámetros de fecha/categoría/paginación, ordenamiento, forma de respuesta vacía y errores.",
+                "La especificación Kyro contiene al menos un escenario Gherkin asociado a R3 y las tareas del sprint lo referencian.",
+                "La suite completa pasa incluyendo regresiones de POST /expenses, GET /expenses/:id, /health y rutas inexistentes.",
+                "La compilación TypeScript y la ejecución de pruebas funcionan desde un entorno limpio con las instrucciones documentadas.",
+                "Una revisión de seguridad confirma que no se exponen secretos, stack traces ni endpoints fuera del alcance del MVP."
+              ],
+              "depends_on": [
+                "T2.2"
+              ],
+              "scenario_refs": [
+                "S1",
+                "S2",
+                "S3",
+                "S4",
+                "S5",
+                "S6",
+                "S7",
+                "S8"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Se completó el contrato documentado de consultas, se reforzó la comprobación de errores JSON y se verificaron regresiones, instalación limpia y exposición de datos sensibles.",
+                "validation": [
+                  "npm ci && npm test (instalación limpia; 20 pruebas aprobadas de salud, 404, creación, recuperación, listado y filtros)",
+                  "npm run build (tsc aprobado)",
+                  "rg de seguridad en src/tests/README (sin secretos, tokens ni stack traces expuestos; solo referencias documentales y aserciones)",
+                  "context-pack T2.3 (escenarios S1, S2, S4 y S5 asociados a R3 presentes y referenciados por la tarea)"
+                ],
+                "files_changed": [
+                  "README.md",
+                  "tests/expenses.test.ts"
+                ],
+                "notes": "No se añadieron endpoints ni capacidades fuera del MVP.",
+                "by": "maker",
+                "recordedAt": "2026-07-31T15:50:12.333Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "La documentación describe GET /expenses, parámetros de fecha/categoría/paginación, ordenamiento, forma de respuesta vacía y errores.",
+                  "La especificación Kyro contiene al menos un escenario Gherkin asociado a R3 y las tareas del sprint lo referencian.",
+                  "La suite completa pasa incluyendo regresiones de POST /expenses, GET /expenses/:id, /health y rutas inexistentes.",
+                  "La compilación TypeScript y la ejecución de pruebas funcionan desde un entorno limpio con las instrucciones documentadas.",
+                  "Una revisión de seguridad confirma que no se exponen secretos, stack traces ni endpoints fuera del alcance del MVP."
+                ],
+                "findings": [],
+                "by": "checker",
+                "reviewedAt": "2026-07-31T15:50:12.458Z"
+              }
+            }
+          ]
+        }
+      ],
+      "emergentTasks": [],
+      "definitionOfDone": [
+        "GET /expenses lista gastos con orden estable, paginación y colección vacía válida.",
+        "Los filtros por rango de fecha de ocurrencia y categoría están documentados, validados y probados.",
+        "R3 tiene escenarios Kyro asociados y todas las tareas del sprint tienen criterios verificables.",
+        "La suite completa y el build pasan desde un entorno limpio.",
+        "Todas las tareas tienen evidencia ejecutada y pasan revisión independiente.",
+        "No se implementaron UI, multiusuario, uploads ni capacidades financieras fuera del alcance."
+      ]
+    },
+    "debt": [],
+    "handoff": {
+      "nextAction": "close_sprint",
+      "nextTaskId": null,
+      "blockers": [],
+      "note": "Task T2.3 passed checker review.",
+      "lastUpdated": "2026-07-31T15:50:12.458Z"
+    },
+    "author": {
+      "name": "Roimer Peraza",
+      "email": "joisephdev@gmail.com",
+      "source": "git",
+      "capturedAt": "2026-07-31T15:07:42.870Z"
+    }
+  },
+  "intendedAfterClose": {
+    "schemaVersion": 4,
+    "scope": "gastos-api",
+    "title": "API REST/JSON para registrar y consultar gastos personales",
+    "status": "completed",
+    "objective": "Construir una API REST/JSON single-owner que permita registrar, persistir y consultar gastos personales de forma confiable y extensible.",
+    "successCriteria": [
+      "Un cliente HTTP puede crear un gasto válido con fecha, monto decimal positivo, moneda y categoría, y recibe una respuesta 201 con un identificador estable.",
+      "Un gasto creado permanece disponible mediante consulta por ID y listado después de reiniciar el servicio.",
+      "El listado permite filtrar por rango de fechas y categoría, con ordenamiento estable y paginación.",
+      "Los datos inválidos producen errores JSON consistentes sin persistir registros parciales.",
+      "La API queda documentada y cubierta por pruebas de integración para los flujos felices y de error."
+    ],
+    "spec": {
+      "requirements": [
+        {
+          "id": "R1",
+          "statement": "La API debe crear gastos mediante HTTP REST/JSON validando fecha de ocurrencia, monto decimal positivo, moneda y categoría.",
+          "priority": "must",
+          "rationale": "El registro estructurado es el flujo principal del MVP y debe evitar datos financieros incompletos o imprecisos."
+        },
+        {
+          "id": "R2",
+          "statement": "La API debe persistir cada gasto de forma durable y permitir recuperarlo por un identificador único y estable.",
+          "priority": "must",
+          "rationale": "El valor del producto depende de que los gastos no se pierdan y puedan consultarse después."
+        },
+        {
+          "id": "R3",
+          "statement": "La API debe listar gastos con filtros por rango de fechas y categoría, ordenamiento estable y paginación.",
+          "priority": "must",
+          "rationale": "La consulta básica permite revisar los gastos y prepara el consumo por una futura UI."
+        },
+        {
+          "id": "R4",
+          "statement": "La API debe devolver errores JSON consistentes para entradas inválidas, recursos inexistentes y fallos de persistencia, sin crear datos parciales.",
+          "priority": "must",
+          "rationale": "Un cliente futuro necesita guiar al usuario con errores previsibles y confiables."
+        },
+        {
+          "id": "R5",
+          "statement": "El contrato HTTP y la ejecución local deben estar documentados y verificados mediante pruebas de integración y contrato.",
+          "priority": "must",
+          "rationale": "No habrá UI en esta fase; la claridad y verificabilidad del API son el principal criterio de consumo."
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "S1",
+          "requirement": "R3",
+          "given": "Existen varios gastos persistidos",
+          "when": "El cliente consulta GET /expenses sin filtros",
+          "then": "La API devuelve 200 con una colección JSON paginada en un orden estable"
+        },
+        {
+          "id": "S2",
+          "requirement": "R3",
+          "given": "No existen gastos que coincidan con la consulta",
+          "when": "El cliente consulta GET /expenses",
+          "then": "La API devuelve 200 con una lista vacía y metadatos de paginación coherentes"
+        },
+        {
+          "id": "S3",
+          "requirement": "R5",
+          "given": "El cliente conoce el contrato documentado",
+          "when": "Envía page/limit válidos o consulta los ejemplos del endpoint",
+          "then": "Puede interpretar la colección, sus metadatos, sus límites y los códigos HTTP sin leer código interno"
+        },
+        {
+          "id": "S4",
+          "requirement": "R3",
+          "given": "Existen gastos con fechas de ocurrencia diferentes",
+          "when": "El cliente envía dateFrom y/o dateTo",
+          "then": "La API incluye exactamente los gastos dentro del rango inclusivo documentado"
+        },
+        {
+          "id": "S5",
+          "requirement": "R3",
+          "given": "Existen gastos con categorías normalizadas diferentes",
+          "when": "El cliente envía category",
+          "then": "La API devuelve únicamente los gastos de esa categoría canónica"
+        },
+        {
+          "id": "S6",
+          "requirement": "R4",
+          "given": "El cliente envía filtros o paginación inválidos",
+          "when": "Consulta GET /expenses",
+          "then": "La API devuelve un error JSON estable y no interpreta silenciosamente parámetros ambiguos"
+        },
+        {
+          "id": "S7",
+          "requirement": "R1",
+          "given": "Existe un cliente del API",
+          "when": "Envía un gasto válido con fecha, monto decimal positivo, moneda y categoría",
+          "then": "La API responde 201 y conserva la representación del gasto sin pérdida de precisión"
+        },
+        {
+          "id": "S8",
+          "requirement": "R2",
+          "given": "Existe un gasto creado y persistido",
+          "when": "El cliente consulta su ID después de reiniciar el servicio",
+          "then": "La API devuelve el mismo gasto con su identificador estable"
+        }
+      ],
+      "nonGoals": [
+        "Construir UI web, móvil, chat o flujo conversacional.",
+        "Soportar múltiples usuarios, roles, equipos o compartir gastos.",
+        "Subir o almacenar fotografías y PDF, OCR, antivirus o gestión de archivos.",
+        "Presupuestos, alertas, conciliación bancaria, importaciones y reportes avanzados.",
+        "Conversión automática entre monedas."
+      ],
+      "openQuestions": []
+    },
+    "clarifications": [],
+    "conventions": [],
+    "adrs": [],
+    "roadmap": {
+      "plannedSprintCount": 2,
+      "sizingRationale": "Se separa la fundación del servicio, contrato y persistencia de la implementación/endurecimiento de los endpoints, para validar primero las decisiones de dominio y mantener cada sprint acotado.",
+      "sprints": [
+        {
+          "n": 1,
+          "slug": "fundacion-y-persistencia",
+          "title": "Fundación del servicio y persistencia de gastos",
+          "state": "closed"
+        },
+        {
+          "n": 2,
+          "slug": "consultas-y-endurecimiento",
+          "title": "Consultas, validación y contrato verificable",
+          "state": "closed"
+        }
+      ]
+    },
+    "ledger": [
+      {
+        "n": 1,
+        "slug": "fundacion-y-persistencia",
+        "outcome": "shipped",
+        "closedAt": "2026-07-31",
+        "archive": "archive/sprint-001-fundacion-y-persistencia.md",
+        "snapshot": "archive/sprint-001-fundacion-y-persistencia.json",
+        "checkpoint": "archive/sprint-001-fundacion-y-persistencia.checkpoint.json",
+        "recommendations": [
+          "Planificar Sprint 2 para implementar GET /expenses con filtros por rango de fechas y categoría, ordenamiento estable y paginación.",
+          "Agregar escenarios de Kyro para R3 antes de ejecutar Sprint 2; el análisis actual reporta cobertura de escenario faltante para ese requisito."
+        ],
+        "checkpointSha256": "bbcc0e06356709d934bff72ef891182f5727750c1d695d32d989942a70bd7c17"
+      },
+      {
+        "n": 2,
+        "slug": "consultas-y-endurecimiento",
+        "outcome": "shipped",
+        "closedAt": "2026-07-31",
+        "archive": "archive/sprint-002-consultas-y-endurecimiento.md",
+        "snapshot": "archive/sprint-002-consultas-y-endurecimiento.json",
+        "checkpoint": "archive/sprint-002-consultas-y-endurecimiento.checkpoint.json",
+        "recommendations": [
+          "Antes de publicar la API fuera de un entorno local o privado, implementar autenticación/autorización, TLS, rate limiting y gestión de secretos."
+        ],
+        "checkpointSha256": "800803be82144c1f4a572f672fa780e1a4aed7a304b3d7552b9dc3c23facaf49"
+      }
+    ],
+    "previousSprint": {
+      "n": 2,
+      "slug": "consultas-y-endurecimiento",
+      "outcome": "shipped",
+      "summary": "Sprint 2 entregó listado paginado, filtros por fecha y categoría, contrato documentado y cobertura de regresión y seguridad."
+    },
+    "activeSprint": null,
+    "debt": [],
+    "handoff": {
+      "nextAction": "done",
+      "nextTaskId": null,
+      "blockers": [],
+      "note": "Sprint 2 cerrado; el MVP actual de la API REST/JSON queda entregado. Antes de exposición pública, revisar autenticación, autorización, TLS y límites operativos.",
+      "lastUpdated": "2026-07-31"
+    },
+    "author": {
+      "name": "Roimer Peraza",
+      "email": "joisephdev@gmail.com",
+      "source": "git",
+      "capturedAt": "2026-07-31T15:07:42.870Z"
+    }
+  },
+  "projectScopeBefore": {
+    "id": "gastos-api",
+    "title": "API REST/JSON para registrar y consultar gastos personales",
+    "status": "active"
+  },
+  "projectScopeAfter": {
+    "id": "gastos-api",
+    "title": "API REST/JSON para registrar y consultar gastos personales",
+    "status": "completed"
+  },
+  "digests": {
+    "beforeClose": "bfd465439aa4fb48bcf484aabea34a624c25444ccea067ecbe436acd9859ff69",
+    "intendedAfterClose": "d4f7a676161b7a5d5c760aa29d321dc1d23baf0adc508cbc1418b13c91f48ca5",
+    "projectScopeBefore": "ad8dad68f5b9451b777167febd3e54338e3fad1a979d4daf9de7b47a951c95e7",
+    "projectScopeAfter": "ae9415857cac5f035784b98b5992089a2363d1b42b2a6409f619dcf07416b3c9",
+    "legacySnapshot": "14a853e05891cd410642bb7ff57db52331974de735a3a81cc0d7dfa98c55eafe",
+    "narrative": "b86e308281ad3ec49c2f5e347e3fd187b4cf7ec13a4d22b956f68717c9e73db0"
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "sprint": {
+    "n": 2,
+    "slug": "consultas-y-endurecimiento",
+    "title": "Consultas, validación y contrato verificable",
+    "objective": "Completar la consulta de gastos mediante listado REST/JSON con filtros, ordenamiento estable y paginación, y dejar el contrato documentado y verificado con pruebas de integración."
+  },
+  "phases": [
+    {
+      "id": "P1",
+      "title": "Listado y filtros de gastos",
+      "objective": "Exponer una colección de gastos consultable de forma determinista por fecha y categoría, reutilizando la persistencia y reglas del Sprint 1.",
+      "tasks": [
+        {
+          "id": "T2.1",
+          "title": "Implementar listado de gastos",
+          "description": "Implementar GET /expenses como colección REST/JSON con respuesta paginable, ordenamiento estable y metadatos suficientes para que un cliente sepa cuántos resultados recibió y cómo continuar.",
+          "files_to_touch": [],
+          "context": "Incorpora la recomendación del Sprint 1 de implementar GET /expenses. Debe conservar la representación existente de expense, usar la fecha de ocurrencia para el orden de negocio y evitar respuestas no acotadas.",
+          "acceptance_criteria": [
+            "GET /expenses devuelve 200 con una colección JSON y metadatos de paginación documentados.",
+            "El orden predeterminado es estable y está documentado; dos consultas equivalentes producen el mismo orden mientras no cambien los datos.",
+            "La respuesta respeta límites de página y no carga una colección ilimitada en una sola respuesta.",
+            "Una colección sin resultados devuelve 200 con una lista vacía y metadatos coherentes, no 404 ni 500.",
+            "Las pruebas de integración cubren colección con datos, colección vacía, límites y orden estable."
+          ],
+          "depends_on": [],
+          "scenario_refs": ["S1", "S2", "S3"]
+        },
+        {
+          "id": "T2.2",
+          "title": "Agregar filtros por fecha y categoría",
+          "description": "Extender GET /expenses con filtros por fecha inicial/final y categoría normalizada, validando parámetros de consulta y aplicando los filtros en la persistencia sin romper la paginación ni el ordenamiento.",
+          "files_to_touch": [],
+          "context": "Incorpora la recomendación del Sprint 1 de soportar rango de fechas y categoría. La fecha filtrada es date de ocurrencia, no createdAt; la categoría compara el valor canónico normalizado del gasto.",
+          "acceptance_criteria": [
+            "Un filtro de fecha inicial incluye gastos desde ese día y un filtro final incluye gastos hasta ese día, según la semántica documentada.",
+            "Un filtro de categoría devuelve únicamente coincidencias con el valor normalizado esperado.",
+            "Los filtros pueden combinarse con paginación y mantienen el orden estable.",
+            "Rangos inválidos, fechas mal formadas, categorías vacías y parámetros de paginación inválidos devuelven errores JSON consistentes sin ejecutar consultas ambiguas.",
+            "Las pruebas cubren cada filtro por separado, combinación de filtros, ausencia de coincidencias y límites del rango."
+          ],
+          "depends_on": ["T2.1"],
+          "scenario_refs": ["S4", "S5", "S6"]
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "title": "Contrato, errores y regresión",
+      "objective": "Asegurar que el endpoint de colección sea consumible, resistente a entradas inválidas y cubierto junto con los flujos existentes.",
+      "tasks": [
+        {
+          "id": "T2.3",
+          "title": "Documentar y endurecer el contrato de consultas",
+          "description": "Actualizar README y pruebas de contrato con rutas, parámetros, ejemplos, códigos de error y límites del MVP; revisar regresiones en salud, 404, creación y recuperación, y dejar la suite ejecutable desde un entorno limpio.",
+          "files_to_touch": [],
+          "context": "Incorpora la recomendación de agregar escenarios Kyro para R3 y resuelve la observación de análisis A001. No agregar UI, uploads, multiusuario, conversión monetaria ni autenticación remota como parte de este sprint.",
+          "acceptance_criteria": [
+            "La documentación describe GET /expenses, parámetros de fecha/categoría/paginación, ordenamiento, forma de respuesta vacía y errores.",
+            "La especificación Kyro contiene al menos un escenario Gherkin asociado a R3 y las tareas del sprint lo referencian.",
+            "La suite completa pasa incluyendo regresiones de POST /expenses, GET /expenses/:id, /health y rutas inexistentes.",
+            "La compilación TypeScript y la ejecución de pruebas funcionan desde un entorno limpio con las instrucciones documentadas.",
+            "Una revisión de seguridad confirma que no se exponen secretos, stack traces ni endpoints fuera del alcance del MVP."
+          ],
+          "depends_on": ["T2.2"],
+          "scenario_refs": ["S1", "S2", "S3", "S4", "S5", "S6"]
+        }
+      ]
+    }
+  ],
+  "definitionOfDone": [
+    "GET /expenses lista gastos con orden estable, paginación y colección vacía válida.",
+    "Los filtros por rango de fecha de ocurrencia y categoría están documentados, validados y probados.",
+    "R3 tiene escenarios Kyro asociados y todas las tareas del sprint tienen criterios verificables.",
+    "La suite completa y el build pasan desde un entorno limpio.",
+    "Todas las tareas tienen evidencia ejecutada y pasan revisión independiente.",
+    "No se implementaron UI, multiusuario, uploads ni capacidades financieras fuera del alcance."
+  ],
+  "scenarios": [
+    {
+      "id": "S1",
+      "requirement": "R3",
+      "given": "Existen varios gastos persistidos",
+      "when": "El cliente consulta GET /expenses sin filtros",
+      "then": "La API devuelve 200 con una colección JSON paginada en un orden estable"
+    },
+    {
+      "id": "S2",
+      "requirement": "R3",
+      "given": "No existen gastos que coincidan con la consulta",
+      "when": "El cliente consulta GET /expenses",
+      "then": "La API devuelve 200 con una lista vacía y metadatos de paginación coherentes"
+    },
+    {
+      "id": "S3",
+      "requirement": "R5",
+      "given": "El cliente conoce el contrato documentado",
+      "when": "Envía page/limit válidos o consulta los ejemplos del endpoint",
+      "then": "Puede interpretar la colección, sus metadatos, sus límites y los códigos HTTP sin leer código interno"
+    },
+    {
+      "id": "S4",
+      "requirement": "R3",
+      "given": "Existen gastos con fechas de ocurrencia diferentes",
+      "when": "El cliente envía dateFrom y/o dateTo",
+      "then": "La API incluye exactamente los gastos dentro del rango inclusivo documentado"
+    },
+    {
+      "id": "S5",
+      "requirement": "R3",
+      "given": "Existen gastos con categorías normalizadas diferentes",
+      "when": "El cliente envía category",
+      "then": "La API devuelve únicamente los gastos de esa categoría canónica"
+    },
+    {
+      "id": "S6",
+      "requirement": "R4",
+      "given": "El cliente envía filtros o paginación inválidos",
+      "when": "Consulta GET /expenses",
+      "then": "La API devuelve un error JSON estable y no interpreta silenciosamente parámetros ambiguos"
+    }
+  ]
+}

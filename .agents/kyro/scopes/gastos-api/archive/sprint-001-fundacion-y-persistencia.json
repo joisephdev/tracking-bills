@@ -1,0 +1,195 @@
+{
+  "n": 1,
+  "slug": "fundacion-y-persistencia",
+  "title": "Fundación del servicio y persistencia de gastos",
+  "objective": "Dejar ejecutable la API REST/JSON con un modelo de gasto validado, persistencia durable y creación/recuperación verificadas.",
+  "status": "complete",
+  "phases": [
+    {
+      "id": "P1",
+      "title": "Fundación del servicio y contrato base",
+      "objective": "Establecer un servicio ejecutable, configuración local y convenciones HTTP/JSON que permitan implementar el dominio sin acoplarlo a una futura UI.",
+      "status": "done",
+      "tasks": [
+        {
+          "id": "T1.1",
+          "title": "Inicializar servicio REST/JSON y contrato base",
+          "description": "Crear la base ejecutable del servicio, configuración por entorno, endpoint de salud, manejo de rutas inexistentes y documentación mínima de las convenciones HTTP/JSON. Elegir el framework/runtime apropiado para el repositorio vacío sin ampliar el alcance del dominio.",
+          "files_to_touch": [],
+          "context": "El repositorio no tiene código existente. La implementación debe dejar el servicio ejecutable localmente, usar JSON UTF-8, no incluir UI ni endpoints de archivos y mantener el despliegue inicial local/privado.",
+          "acceptance_criteria": [
+            "El servicio arranca en un entorno limpio usando instrucciones documentadas y una configuración por entorno.",
+            "El endpoint de salud devuelve una respuesta JSON válida y una ruta inexistente devuelve un error JSON consistente sin stack trace.",
+            "La documentación identifica el formato de solicitudes/respuestas, los códigos HTTP usados y el límite single-owner del MVP.",
+            "No se agregan dependencias ni rutas de UI, multiusuario o uploads fuera del alcance del scope."
+          ],
+          "depends_on": [],
+          "scenario_refs": [
+            "S1",
+            "S2",
+            "S5"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "Servicio REST/JSON base implementado con TypeScript + Express 5. Proyecto compila sin errores, 4 tests pasan, endpoint de salud devuelve JSON válido y 404 responde con error JSON sin stack trace.",
+            "validation": [
+              "tsc --noEmit: clean",
+              "vitest: 4/4 tests pass",
+              "curl /health: 200 {status:ok,timestamp}",
+              "curl /nonexistent: 404 {error:{code:NOT_FOUND}}"
+            ],
+            "files_changed": [
+              "src/index.ts",
+              "src/app.ts",
+              "src/config.ts",
+              "src/errors.ts",
+              "src/routes/health.ts",
+              "tests/health.test.ts",
+              "tests/errors.test.ts",
+              "README.md",
+              "package.json",
+              "tsconfig.json"
+            ],
+            "notes": "Configuración por entorno con .env (PORT, NODE_ENV). Documentación en README con convenciones HTTP/JSON y límites MVP. Sin dependencias de UI, multiusuario ni uploads.",
+            "by": "maker",
+            "recordedAt": "2026-07-31T15:23:59.425Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "El servicio arranca en un entorno limpio usando instrucciones documentadas y una configuración por entorno.",
+              "El endpoint de salud devuelve una respuesta JSON válida y una ruta inexistente devuelve un error JSON consistente sin stack trace.",
+              "La documentación identifica el formato de solicitudes/respuestas, los códigos HTTP usados y el límite single-owner del MVP.",
+              "No se agregan dependencias ni rutas de UI, multiusuario o uploads fuera del alcance del scope."
+            ],
+            "findings": [],
+            "by": "codex-senior-checker",
+            "reviewedAt": "2026-07-31T15:26:44.750Z"
+          }
+        },
+        {
+          "id": "T1.2",
+          "title": "Definir modelo de gasto y persistencia durable",
+          "description": "Implementar el modelo persistente de gasto con identificador estable, fecha de ocurrencia, timestamp de creación, monto decimal exacto, moneda y categoría normalizada; incluir migración/inicialización reproducible e índices necesarios para la consulta futura.",
+          "files_to_touch": [],
+          "context": "El monto no puede depender de float. La categoría es texto normalizado y no un enum cerrado. Debe existir una base aislada para pruebas y la persistencia debe sobrevivir al reinicio del servicio.",
+          "acceptance_criteria": [
+            "Una migración o inicialización reproducible crea el esquema desde cero sin pasos manuales ocultos.",
+            "El modelo almacena monto con precisión decimal exacta y conserva valores como 10.10 y 0.10 sin alterarlos.",
+            "El registro tiene un identificador único/estable, fecha de ocurrencia y timestamp de creación separados.",
+            "La persistencia conserva un gasto después de reiniciar el servicio y la prueba correspondiente usa un almacenamiento aislado."
+          ],
+          "depends_on": [
+            "T1.1"
+          ],
+          "scenario_refs": [
+            "S3",
+            "S4"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "Se implementó persistencia SQLite con esquema idempotente, índices para consultas futuras, repositorio de gastos e importes decimales almacenados como texto.",
+            "validation": [
+              "npm test (6 pruebas aprobadas, incluidas 2 de ExpenseRepository)",
+              "npm run build (tsc aprobado)"
+            ],
+            "files_changed": [
+              "src/persistence/database.ts",
+              "src/expenses/expense.ts",
+              "src/expenses/expense-repository.ts",
+              "tests/expense-repository.test.ts",
+              "README.md"
+            ],
+            "notes": "Una corrección de compilación ajustó el objeto de parámetros de SQLite a un Record explícito.",
+            "by": "maker",
+            "recordedAt": "2026-07-31T15:32:56.868Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "Una migración o inicialización reproducible crea el esquema desde cero sin pasos manuales ocultos.",
+              "El modelo almacena monto con precisión decimal exacta y conserva valores como 10.10 y 0.10 sin alterarlos.",
+              "El registro tiene un identificador único/estable, fecha de ocurrencia y timestamp de creación separados.",
+              "La persistencia conserva un gasto después de reiniciar el servicio y la prueba correspondiente usa un almacenamiento aislado."
+            ],
+            "findings": [],
+            "by": "checker",
+            "reviewedAt": "2026-07-31T15:33:01.087Z"
+          }
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "title": "Creación y recuperación de gastos",
+      "objective": "Exponer el flujo principal de registrar un gasto y recuperarlo con validación atómica y respuestas REST/JSON estables.",
+      "status": "done",
+      "tasks": [
+        {
+          "id": "T1.3",
+          "title": "Implementar creación y consulta por ID",
+          "description": "Implementar el endpoint REST para crear un gasto y el endpoint para recuperarlo por identificador. Aplicar validación de campos, normalización de categoría, serialización estable y errores JSON para datos inválidos, ID inexistente y fallos de persistencia.",
+          "files_to_touch": [],
+          "context": "El contrato mínimo requiere fecha de ocurrencia, monto positivo, moneda y categoría. La creación debe ser atómica; ningún error puede dejar un registro parcial. El API es single-owner y no incorpora autenticación multiusuario ni adjuntos.",
+          "acceptance_criteria": [
+            "Un POST válido devuelve 201 y JSON con id, date, amount, currency, category y createdAt; el recurso queda persistido.",
+            "Un GET por el ID devuelto retorna 200 y la misma representación semántica del gasto creado.",
+            "Solicitudes con campos faltantes, fecha inválida, monto cero/negativo, moneda inválida o categoría vacía devuelven 400/422 en JSON y no crean filas.",
+            "Un GET con ID inexistente devuelve 404 en el formato de error documentado.",
+            "Un fallo de persistencia devuelve 503 sin afirmar que el gasto fue guardado y sin filtrar secretos o stack traces.",
+            "Las pruebas de integración cubren creación, recuperación, precisión decimal, validación atómica y reinicio del servicio."
+          ],
+          "depends_on": [
+            "T1.2"
+          ],
+          "scenario_refs": [
+            "S3",
+            "S4",
+            "S5"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "Se implementaron POST /expenses y GET /expenses/:id con validación atómica, errores JSON estables, persistencia SQLite configurable y serialización de importes decimales sin float.",
+            "validation": [
+              "npm test (13 pruebas aprobadas; creación, recuperación tras reinicio, validación y 404 cubiertos)",
+              "npm run build (tsc aprobado)"
+            ],
+            "files_changed": [
+              "src/routes/expenses.ts",
+              "src/app.ts",
+              "src/config.ts",
+              "src/persistence/database.ts",
+              "tests/expenses.test.ts",
+              "README.md"
+            ],
+            "notes": "Dos correcciones de validación: aislamiento de base en entorno test para evitar bloqueo entre workers y ajuste de estrechamiento de tipos TypeScript.",
+            "by": "maker",
+            "recordedAt": "2026-07-31T15:35:49.004Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "Un POST válido devuelve 201 y JSON con id, date, amount, currency, category y createdAt; el recurso queda persistido.",
+              "Un GET por el ID devuelto retorna 200 y la misma representación semántica del gasto creado.",
+              "Solicitudes con campos faltantes, fecha inválida, monto cero/negativo, moneda inválida o categoría vacía devuelven 400/422 en JSON y no crean filas.",
+              "Un GET con ID inexistente devuelve 404 en el formato de error documentado.",
+              "Un fallo de persistencia devuelve 503 sin afirmar que el gasto fue guardado y sin filtrar secretos o stack traces.",
+              "Las pruebas de integración cubren creación, recuperación, precisión decimal, validación atómica y reinicio del servicio."
+            ],
+            "findings": [],
+            "by": "checker",
+            "reviewedAt": "2026-07-31T15:35:52.816Z"
+          }
+        }
+      ]
+    }
+  ],
+  "emergentTasks": [],
+  "definitionOfDone": [
+    "El servicio y la persistencia pueden levantarse desde un entorno limpio con instrucciones documentadas.",
+    "El flujo POST de creación y GET por ID cumple el contrato REST/JSON y sus errores están cubiertos.",
+    "Los montos usan precisión decimal exacta y los datos sobreviven al reinicio del servicio.",
+    "Todas las tareas del sprint tienen evidencia ejecutada y pasan revisión independiente.",
+    "No se implementaron UI, multiusuario ni adjuntos."
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "scope": "gastos-api",
+  "title": "API REST/JSON para registrar y consultar gastos personales",
+  "objective": "Construir una API REST/JSON single-owner que permita registrar, persistir y consultar gastos personales de forma confiable y extensible.",
+  "successCriteria": [
+    "Un cliente HTTP puede crear un gasto válido con fecha, monto decimal positivo, moneda y categoría, y recibe una respuesta 201 con un identificador estable.",
+    "Un gasto creado permanece disponible mediante consulta por ID y listado después de reiniciar el servicio.",
+    "El listado permite filtrar por rango de fechas y categoría, con ordenamiento estable y paginación.",
+    "Los datos inválidos producen errores JSON consistentes sin persistir registros parciales.",
+    "La API queda documentada y cubierta por pruebas de integración para los flujos felices y de error."
+  ],
+  "spec": {
+    "requirements": [
+      {
+        "id": "R1",
+        "statement": "La API debe crear gastos mediante HTTP REST/JSON validando fecha de ocurrencia, monto decimal positivo, moneda y categoría.",
+        "priority": "must",
+        "rationale": "El registro estructurado es el flujo principal del MVP y debe evitar datos financieros incompletos o imprecisos."
+      },
+      {
+        "id": "R2",
+        "statement": "La API debe persistir cada gasto de forma durable y permitir recuperarlo por un identificador único y estable.",
+        "priority": "must",
+        "rationale": "El valor del producto depende de que los gastos no se pierdan y puedan consultarse después."
+      },
+      {
+        "id": "R3",
+        "statement": "La API debe listar gastos con filtros por rango de fechas y categoría, ordenamiento estable y paginación.",
+        "priority": "must",
+        "rationale": "La consulta básica permite revisar los gastos y prepara el consumo por una futura UI."
+      },
+      {
+        "id": "R4",
+        "statement": "La API debe devolver errores JSON consistentes para entradas inválidas, recursos inexistentes y fallos de persistencia, sin crear datos parciales.",
+        "priority": "must",
+        "rationale": "Un cliente futuro necesita guiar al usuario con errores previsibles y confiables."
+      },
+      {
+        "id": "R5",
+        "statement": "El contrato HTTP y la ejecución local deben estar documentados y verificados mediante pruebas de integración y contrato.",
+        "priority": "must",
+        "rationale": "No habrá UI en esta fase; la claridad y verificabilidad del API son el principal criterio de consumo."
+      }
+    ],
+    "nonGoals": [
+      "Construir UI web, móvil, chat o flujo conversacional.",
+      "Soportar múltiples usuarios, roles, equipos o compartir gastos.",
+      "Subir o almacenar fotografías y PDF, OCR, antivirus o gestión de archivos.",
+      "Presupuestos, alertas, conciliación bancaria, importaciones y reportes avanzados.",
+      "Conversión automática entre monedas."
+    ],
+    "openQuestions": []
+  },
+  "roadmap": {
+    "plannedSprintCount": 2,
+    "sizingRationale": "Se separa la fundación del servicio, contrato y persistencia de la implementación/endurecimiento de los endpoints, para validar primero las decisiones de dominio y mantener cada sprint acotado.",
+    "sprints": [
+      {
+        "n": 1,
+        "slug": "fundacion-y-persistencia",
+        "title": "Fundación del servicio y persistencia de gastos"
+      },
+      {
+        "n": 2,
+        "slug": "consultas-y-endurecimiento",
+        "title": "Consultas, validación y contrato verificable"
+      }
+    ]
+  }
+}

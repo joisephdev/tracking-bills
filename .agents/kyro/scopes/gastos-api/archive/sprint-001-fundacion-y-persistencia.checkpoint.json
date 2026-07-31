@@ -1,0 +1,522 @@
+{
+  "schemaVersion": 1,
+  "kind": "kyro.sprint-close-checkpoint",
+  "checkpointId": "5eb40ad10ba30c4da2cfd44bacf451514e75b29a06aedd32d7ead4b24419c5e5",
+  "createdAt": "2026-07-31T15:38:54.271Z",
+  "identity": {
+    "scope": "gastos-api",
+    "sprintN": 1,
+    "sprintSlug": "fundacion-y-persistencia"
+  },
+  "close": {
+    "outcome": "shipped",
+    "note": "Continuar con Sprint 2 en una sesión fresca; priorizar listado y filtros de gastos.",
+    "summary": "Sprint 1 entregó la fundación REST/JSON, persistencia SQLite y creación/recuperación de gastos con validación y pruebas.",
+    "recommendations": [
+      "Planificar Sprint 2 para implementar GET /expenses con filtros por rango de fechas y categoría, ordenamiento estable y paginación.",
+      "Agregar escenarios de Kyro para R3 antes de ejecutar Sprint 2; el análisis actual reporta cobertura de escenario faltante para ese requisito."
+    ],
+    "learnings": [
+      "Las pruebas de integración con una base SQLite aislada por entorno test evitan bloqueos entre workers y hacen reproducible la validación.",
+      "Los importes deben persistirse y serializarse como texto decimal para conservar precisión sin depender de float."
+    ]
+  },
+  "paths": {
+    "legacySnapshot": ".agents/kyro/scopes/gastos-api/archive/sprint-001-fundacion-y-persistencia.json",
+    "narrative": ".agents/kyro/scopes/gastos-api/archive/sprint-001-fundacion-y-persistencia.md"
+  },
+  "beforeClose": {
+    "schemaVersion": 4,
+    "scope": "gastos-api",
+    "title": "API REST/JSON para registrar y consultar gastos personales",
+    "status": "planning",
+    "objective": "Construir una API REST/JSON single-owner que permita registrar, persistir y consultar gastos personales de forma confiable y extensible.",
+    "successCriteria": [
+      "Un cliente HTTP puede crear un gasto válido con fecha, monto decimal positivo, moneda y categoría, y recibe una respuesta 201 con un identificador estable.",
+      "Un gasto creado permanece disponible mediante consulta por ID y listado después de reiniciar el servicio.",
+      "El listado permite filtrar por rango de fechas y categoría, con ordenamiento estable y paginación.",
+      "Los datos inválidos producen errores JSON consistentes sin persistir registros parciales.",
+      "La API queda documentada y cubierta por pruebas de integración para los flujos felices y de error."
+    ],
+    "spec": {
+      "requirements": [
+        {
+          "id": "R1",
+          "statement": "La API debe crear gastos mediante HTTP REST/JSON validando fecha de ocurrencia, monto decimal positivo, moneda y categoría.",
+          "priority": "must",
+          "rationale": "El registro estructurado es el flujo principal del MVP y debe evitar datos financieros incompletos o imprecisos."
+        },
+        {
+          "id": "R2",
+          "statement": "La API debe persistir cada gasto de forma durable y permitir recuperarlo por un identificador único y estable.",
+          "priority": "must",
+          "rationale": "El valor del producto depende de que los gastos no se pierdan y puedan consultarse después."
+        },
+        {
+          "id": "R3",
+          "statement": "La API debe listar gastos con filtros por rango de fechas y categoría, ordenamiento estable y paginación.",
+          "priority": "must",
+          "rationale": "La consulta básica permite revisar los gastos y prepara el consumo por una futura UI."
+        },
+        {
+          "id": "R4",
+          "statement": "La API debe devolver errores JSON consistentes para entradas inválidas, recursos inexistentes y fallos de persistencia, sin crear datos parciales.",
+          "priority": "must",
+          "rationale": "Un cliente futuro necesita guiar al usuario con errores previsibles y confiables."
+        },
+        {
+          "id": "R5",
+          "statement": "El contrato HTTP y la ejecución local deben estar documentados y verificados mediante pruebas de integración y contrato.",
+          "priority": "must",
+          "rationale": "No habrá UI en esta fase; la claridad y verificabilidad del API son el principal criterio de consumo."
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "S1",
+          "requirement": "R1",
+          "given": "El servicio está configurado y disponible localmente",
+          "when": "Un cliente envía una solicitud REST/JSON válida para registrar un gasto con fecha, monto decimal positivo, moneda y categoría",
+          "then": "La API responde 201 con un identificador estable y la representación persistida del gasto"
+        },
+        {
+          "id": "S2",
+          "requirement": "R5",
+          "given": "Un cliente conoce la documentación mínima del contrato",
+          "when": "Arranca el servicio y consulta salud o una ruta inexistente",
+          "then": "Recibe respuestas JSON documentadas y puede distinguir éxito de ruta no encontrada sin detalles internos"
+        },
+        {
+          "id": "S3",
+          "requirement": "R2",
+          "given": "Existe un gasto creado con un identificador único",
+          "when": "El cliente consulta el identificador, incluso después de reiniciar el servicio",
+          "then": "La API devuelve el mismo gasto persistido"
+        },
+        {
+          "id": "S4",
+          "requirement": "R1",
+          "given": "El cliente envía datos faltantes o inválidos, incluyendo monto cero/negativo",
+          "when": "Intenta crear el gasto",
+          "then": "La API devuelve un error JSON 400/422 con campos afectados y no persiste ningún registro parcial"
+        },
+        {
+          "id": "S5",
+          "requirement": "R4",
+          "given": "El recurso solicitado no existe o la persistencia no está disponible",
+          "when": "El cliente ejecuta GET o POST",
+          "then": "La API devuelve 404 o 503 respectivamente, usando el formato JSON estable y sin afirmar operaciones no confirmadas"
+        }
+      ],
+      "nonGoals": [
+        "Construir UI web, móvil, chat o flujo conversacional.",
+        "Soportar múltiples usuarios, roles, equipos o compartir gastos.",
+        "Subir o almacenar fotografías y PDF, OCR, antivirus o gestión de archivos.",
+        "Presupuestos, alertas, conciliación bancaria, importaciones y reportes avanzados.",
+        "Conversión automática entre monedas."
+      ],
+      "openQuestions": []
+    },
+    "clarifications": [],
+    "conventions": [],
+    "adrs": [],
+    "roadmap": {
+      "plannedSprintCount": 2,
+      "sizingRationale": "Se separa la fundación del servicio, contrato y persistencia de la implementación/endurecimiento de los endpoints, para validar primero las decisiones de dominio y mantener cada sprint acotado.",
+      "sprints": [
+        {
+          "n": 1,
+          "slug": "fundacion-y-persistencia",
+          "title": "Fundación del servicio y persistencia de gastos",
+          "state": "active"
+        },
+        {
+          "n": 2,
+          "slug": "consultas-y-endurecimiento",
+          "title": "Consultas, validación y contrato verificable",
+          "state": "planned"
+        }
+      ]
+    },
+    "ledger": [],
+    "previousSprint": null,
+    "activeSprint": {
+      "n": 1,
+      "slug": "fundacion-y-persistencia",
+      "title": "Fundación del servicio y persistencia de gastos",
+      "objective": "Dejar ejecutable la API REST/JSON con un modelo de gasto validado, persistencia durable y creación/recuperación verificadas.",
+      "status": "complete",
+      "phases": [
+        {
+          "id": "P1",
+          "title": "Fundación del servicio y contrato base",
+          "objective": "Establecer un servicio ejecutable, configuración local y convenciones HTTP/JSON que permitan implementar el dominio sin acoplarlo a una futura UI.",
+          "status": "done",
+          "tasks": [
+            {
+              "id": "T1.1",
+              "title": "Inicializar servicio REST/JSON y contrato base",
+              "description": "Crear la base ejecutable del servicio, configuración por entorno, endpoint de salud, manejo de rutas inexistentes y documentación mínima de las convenciones HTTP/JSON. Elegir el framework/runtime apropiado para el repositorio vacío sin ampliar el alcance del dominio.",
+              "files_to_touch": [],
+              "context": "El repositorio no tiene código existente. La implementación debe dejar el servicio ejecutable localmente, usar JSON UTF-8, no incluir UI ni endpoints de archivos y mantener el despliegue inicial local/privado.",
+              "acceptance_criteria": [
+                "El servicio arranca en un entorno limpio usando instrucciones documentadas y una configuración por entorno.",
+                "El endpoint de salud devuelve una respuesta JSON válida y una ruta inexistente devuelve un error JSON consistente sin stack trace.",
+                "La documentación identifica el formato de solicitudes/respuestas, los códigos HTTP usados y el límite single-owner del MVP.",
+                "No se agregan dependencias ni rutas de UI, multiusuario o uploads fuera del alcance del scope."
+              ],
+              "depends_on": [],
+              "scenario_refs": [
+                "S1",
+                "S2",
+                "S5"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Servicio REST/JSON base implementado con TypeScript + Express 5. Proyecto compila sin errores, 4 tests pasan, endpoint de salud devuelve JSON válido y 404 responde con error JSON sin stack trace.",
+                "validation": [
+                  "tsc --noEmit: clean",
+                  "vitest: 4/4 tests pass",
+                  "curl /health: 200 {status:ok,timestamp}",
+                  "curl /nonexistent: 404 {error:{code:NOT_FOUND}}"
+                ],
+                "files_changed": [
+                  "src/index.ts",
+                  "src/app.ts",
+                  "src/config.ts",
+                  "src/errors.ts",
+                  "src/routes/health.ts",
+                  "tests/health.test.ts",
+                  "tests/errors.test.ts",
+                  "README.md",
+                  "package.json",
+                  "tsconfig.json"
+                ],
+                "notes": "Configuración por entorno con .env (PORT, NODE_ENV). Documentación en README con convenciones HTTP/JSON y límites MVP. Sin dependencias de UI, multiusuario ni uploads.",
+                "by": "maker",
+                "recordedAt": "2026-07-31T15:23:59.425Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "El servicio arranca en un entorno limpio usando instrucciones documentadas y una configuración por entorno.",
+                  "El endpoint de salud devuelve una respuesta JSON válida y una ruta inexistente devuelve un error JSON consistente sin stack trace.",
+                  "La documentación identifica el formato de solicitudes/respuestas, los códigos HTTP usados y el límite single-owner del MVP.",
+                  "No se agregan dependencias ni rutas de UI, multiusuario o uploads fuera del alcance del scope."
+                ],
+                "findings": [],
+                "by": "codex-senior-checker",
+                "reviewedAt": "2026-07-31T15:26:44.750Z"
+              }
+            },
+            {
+              "id": "T1.2",
+              "title": "Definir modelo de gasto y persistencia durable",
+              "description": "Implementar el modelo persistente de gasto con identificador estable, fecha de ocurrencia, timestamp de creación, monto decimal exacto, moneda y categoría normalizada; incluir migración/inicialización reproducible e índices necesarios para la consulta futura.",
+              "files_to_touch": [],
+              "context": "El monto no puede depender de float. La categoría es texto normalizado y no un enum cerrado. Debe existir una base aislada para pruebas y la persistencia debe sobrevivir al reinicio del servicio.",
+              "acceptance_criteria": [
+                "Una migración o inicialización reproducible crea el esquema desde cero sin pasos manuales ocultos.",
+                "El modelo almacena monto con precisión decimal exacta y conserva valores como 10.10 y 0.10 sin alterarlos.",
+                "El registro tiene un identificador único/estable, fecha de ocurrencia y timestamp de creación separados.",
+                "La persistencia conserva un gasto después de reiniciar el servicio y la prueba correspondiente usa un almacenamiento aislado."
+              ],
+              "depends_on": [
+                "T1.1"
+              ],
+              "scenario_refs": [
+                "S3",
+                "S4"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Se implementó persistencia SQLite con esquema idempotente, índices para consultas futuras, repositorio de gastos e importes decimales almacenados como texto.",
+                "validation": [
+                  "npm test (6 pruebas aprobadas, incluidas 2 de ExpenseRepository)",
+                  "npm run build (tsc aprobado)"
+                ],
+                "files_changed": [
+                  "src/persistence/database.ts",
+                  "src/expenses/expense.ts",
+                  "src/expenses/expense-repository.ts",
+                  "tests/expense-repository.test.ts",
+                  "README.md"
+                ],
+                "notes": "Una corrección de compilación ajustó el objeto de parámetros de SQLite a un Record explícito.",
+                "by": "maker",
+                "recordedAt": "2026-07-31T15:32:56.868Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "Una migración o inicialización reproducible crea el esquema desde cero sin pasos manuales ocultos.",
+                  "El modelo almacena monto con precisión decimal exacta y conserva valores como 10.10 y 0.10 sin alterarlos.",
+                  "El registro tiene un identificador único/estable, fecha de ocurrencia y timestamp de creación separados.",
+                  "La persistencia conserva un gasto después de reiniciar el servicio y la prueba correspondiente usa un almacenamiento aislado."
+                ],
+                "findings": [],
+                "by": "checker",
+                "reviewedAt": "2026-07-31T15:33:01.087Z"
+              }
+            }
+          ]
+        },
+        {
+          "id": "P2",
+          "title": "Creación y recuperación de gastos",
+          "objective": "Exponer el flujo principal de registrar un gasto y recuperarlo con validación atómica y respuestas REST/JSON estables.",
+          "status": "done",
+          "tasks": [
+            {
+              "id": "T1.3",
+              "title": "Implementar creación y consulta por ID",
+              "description": "Implementar el endpoint REST para crear un gasto y el endpoint para recuperarlo por identificador. Aplicar validación de campos, normalización de categoría, serialización estable y errores JSON para datos inválidos, ID inexistente y fallos de persistencia.",
+              "files_to_touch": [],
+              "context": "El contrato mínimo requiere fecha de ocurrencia, monto positivo, moneda y categoría. La creación debe ser atómica; ningún error puede dejar un registro parcial. El API es single-owner y no incorpora autenticación multiusuario ni adjuntos.",
+              "acceptance_criteria": [
+                "Un POST válido devuelve 201 y JSON con id, date, amount, currency, category y createdAt; el recurso queda persistido.",
+                "Un GET por el ID devuelto retorna 200 y la misma representación semántica del gasto creado.",
+                "Solicitudes con campos faltantes, fecha inválida, monto cero/negativo, moneda inválida o categoría vacía devuelven 400/422 en JSON y no crean filas.",
+                "Un GET con ID inexistente devuelve 404 en el formato de error documentado.",
+                "Un fallo de persistencia devuelve 503 sin afirmar que el gasto fue guardado y sin filtrar secretos o stack traces.",
+                "Las pruebas de integración cubren creación, recuperación, precisión decimal, validación atómica y reinicio del servicio."
+              ],
+              "depends_on": [
+                "T1.2"
+              ],
+              "scenario_refs": [
+                "S3",
+                "S4",
+                "S5"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Se implementaron POST /expenses y GET /expenses/:id con validación atómica, errores JSON estables, persistencia SQLite configurable y serialización de importes decimales sin float.",
+                "validation": [
+                  "npm test (13 pruebas aprobadas; creación, recuperación tras reinicio, validación y 404 cubiertos)",
+                  "npm run build (tsc aprobado)"
+                ],
+                "files_changed": [
+                  "src/routes/expenses.ts",
+                  "src/app.ts",
+                  "src/config.ts",
+                  "src/persistence/database.ts",
+                  "tests/expenses.test.ts",
+                  "README.md"
+                ],
+                "notes": "Dos correcciones de validación: aislamiento de base en entorno test para evitar bloqueo entre workers y ajuste de estrechamiento de tipos TypeScript.",
+                "by": "maker",
+                "recordedAt": "2026-07-31T15:35:49.004Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "Un POST válido devuelve 201 y JSON con id, date, amount, currency, category y createdAt; el recurso queda persistido.",
+                  "Un GET por el ID devuelto retorna 200 y la misma representación semántica del gasto creado.",
+                  "Solicitudes con campos faltantes, fecha inválida, monto cero/negativo, moneda inválida o categoría vacía devuelven 400/422 en JSON y no crean filas.",
+                  "Un GET con ID inexistente devuelve 404 en el formato de error documentado.",
+                  "Un fallo de persistencia devuelve 503 sin afirmar que el gasto fue guardado y sin filtrar secretos o stack traces.",
+                  "Las pruebas de integración cubren creación, recuperación, precisión decimal, validación atómica y reinicio del servicio."
+                ],
+                "findings": [],
+                "by": "checker",
+                "reviewedAt": "2026-07-31T15:35:52.816Z"
+              }
+            }
+          ]
+        }
+      ],
+      "emergentTasks": [],
+      "definitionOfDone": [
+        "El servicio y la persistencia pueden levantarse desde un entorno limpio con instrucciones documentadas.",
+        "El flujo POST de creación y GET por ID cumple el contrato REST/JSON y sus errores están cubiertos.",
+        "Los montos usan precisión decimal exacta y los datos sobreviven al reinicio del servicio.",
+        "Todas las tareas del sprint tienen evidencia ejecutada y pasan revisión independiente.",
+        "No se implementaron UI, multiusuario ni adjuntos."
+      ]
+    },
+    "debt": [],
+    "handoff": {
+      "nextAction": "close_sprint",
+      "nextTaskId": null,
+      "blockers": [],
+      "note": "Task T1.3 passed checker review.",
+      "lastUpdated": "2026-07-31T15:35:52.816Z"
+    },
+    "author": {
+      "name": "Roimer Peraza",
+      "email": "joisephdev@gmail.com",
+      "source": "git",
+      "capturedAt": "2026-07-31T15:07:42.870Z"
+    }
+  },
+  "intendedAfterClose": {
+    "schemaVersion": 4,
+    "scope": "gastos-api",
+    "title": "API REST/JSON para registrar y consultar gastos personales",
+    "status": "planning",
+    "objective": "Construir una API REST/JSON single-owner que permita registrar, persistir y consultar gastos personales de forma confiable y extensible.",
+    "successCriteria": [
+      "Un cliente HTTP puede crear un gasto válido con fecha, monto decimal positivo, moneda y categoría, y recibe una respuesta 201 con un identificador estable.",
+      "Un gasto creado permanece disponible mediante consulta por ID y listado después de reiniciar el servicio.",
+      "El listado permite filtrar por rango de fechas y categoría, con ordenamiento estable y paginación.",
+      "Los datos inválidos producen errores JSON consistentes sin persistir registros parciales.",
+      "La API queda documentada y cubierta por pruebas de integración para los flujos felices y de error."
+    ],
+    "spec": {
+      "requirements": [
+        {
+          "id": "R1",
+          "statement": "La API debe crear gastos mediante HTTP REST/JSON validando fecha de ocurrencia, monto decimal positivo, moneda y categoría.",
+          "priority": "must",
+          "rationale": "El registro estructurado es el flujo principal del MVP y debe evitar datos financieros incompletos o imprecisos."
+        },
+        {
+          "id": "R2",
+          "statement": "La API debe persistir cada gasto de forma durable y permitir recuperarlo por un identificador único y estable.",
+          "priority": "must",
+          "rationale": "El valor del producto depende de que los gastos no se pierdan y puedan consultarse después."
+        },
+        {
+          "id": "R3",
+          "statement": "La API debe listar gastos con filtros por rango de fechas y categoría, ordenamiento estable y paginación.",
+          "priority": "must",
+          "rationale": "La consulta básica permite revisar los gastos y prepara el consumo por una futura UI."
+        },
+        {
+          "id": "R4",
+          "statement": "La API debe devolver errores JSON consistentes para entradas inválidas, recursos inexistentes y fallos de persistencia, sin crear datos parciales.",
+          "priority": "must",
+          "rationale": "Un cliente futuro necesita guiar al usuario con errores previsibles y confiables."
+        },
+        {
+          "id": "R5",
+          "statement": "El contrato HTTP y la ejecución local deben estar documentados y verificados mediante pruebas de integración y contrato.",
+          "priority": "must",
+          "rationale": "No habrá UI en esta fase; la claridad y verificabilidad del API son el principal criterio de consumo."
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "S1",
+          "requirement": "R1",
+          "given": "El servicio está configurado y disponible localmente",
+          "when": "Un cliente envía una solicitud REST/JSON válida para registrar un gasto con fecha, monto decimal positivo, moneda y categoría",
+          "then": "La API responde 201 con un identificador estable y la representación persistida del gasto"
+        },
+        {
+          "id": "S2",
+          "requirement": "R5",
+          "given": "Un cliente conoce la documentación mínima del contrato",
+          "when": "Arranca el servicio y consulta salud o una ruta inexistente",
+          "then": "Recibe respuestas JSON documentadas y puede distinguir éxito de ruta no encontrada sin detalles internos"
+        },
+        {
+          "id": "S3",
+          "requirement": "R2",
+          "given": "Existe un gasto creado con un identificador único",
+          "when": "El cliente consulta el identificador, incluso después de reiniciar el servicio",
+          "then": "La API devuelve el mismo gasto persistido"
+        },
+        {
+          "id": "S4",
+          "requirement": "R1",
+          "given": "El cliente envía datos faltantes o inválidos, incluyendo monto cero/negativo",
+          "when": "Intenta crear el gasto",
+          "then": "La API devuelve un error JSON 400/422 con campos afectados y no persiste ningún registro parcial"
+        },
+        {
+          "id": "S5",
+          "requirement": "R4",
+          "given": "El recurso solicitado no existe o la persistencia no está disponible",
+          "when": "El cliente ejecuta GET o POST",
+          "then": "La API devuelve 404 o 503 respectivamente, usando el formato JSON estable y sin afirmar operaciones no confirmadas"
+        }
+      ],
+      "nonGoals": [
+        "Construir UI web, móvil, chat o flujo conversacional.",
+        "Soportar múltiples usuarios, roles, equipos o compartir gastos.",
+        "Subir o almacenar fotografías y PDF, OCR, antivirus o gestión de archivos.",
+        "Presupuestos, alertas, conciliación bancaria, importaciones y reportes avanzados.",
+        "Conversión automática entre monedas."
+      ],
+      "openQuestions": []
+    },
+    "clarifications": [],
+    "conventions": [],
+    "adrs": [],
+    "roadmap": {
+      "plannedSprintCount": 2,
+      "sizingRationale": "Se separa la fundación del servicio, contrato y persistencia de la implementación/endurecimiento de los endpoints, para validar primero las decisiones de dominio y mantener cada sprint acotado.",
+      "sprints": [
+        {
+          "n": 1,
+          "slug": "fundacion-y-persistencia",
+          "title": "Fundación del servicio y persistencia de gastos",
+          "state": "closed"
+        },
+        {
+          "n": 2,
+          "slug": "consultas-y-endurecimiento",
+          "title": "Consultas, validación y contrato verificable",
+          "state": "planned"
+        }
+      ]
+    },
+    "ledger": [
+      {
+        "n": 1,
+        "slug": "fundacion-y-persistencia",
+        "outcome": "shipped",
+        "closedAt": "2026-07-31",
+        "archive": "archive/sprint-001-fundacion-y-persistencia.md",
+        "snapshot": "archive/sprint-001-fundacion-y-persistencia.json",
+        "checkpoint": "archive/sprint-001-fundacion-y-persistencia.checkpoint.json",
+        "recommendations": [
+          "Planificar Sprint 2 para implementar GET /expenses con filtros por rango de fechas y categoría, ordenamiento estable y paginación.",
+          "Agregar escenarios de Kyro para R3 antes de ejecutar Sprint 2; el análisis actual reporta cobertura de escenario faltante para ese requisito."
+        ],
+        "checkpointSha256": "bbcc0e06356709d934bff72ef891182f5727750c1d695d32d989942a70bd7c17"
+      }
+    ],
+    "previousSprint": {
+      "n": 1,
+      "slug": "fundacion-y-persistencia",
+      "outcome": "shipped",
+      "summary": "Sprint 1 entregó la fundación REST/JSON, persistencia SQLite y creación/recuperación de gastos con validación y pruebas."
+    },
+    "activeSprint": null,
+    "debt": [],
+    "handoff": {
+      "nextAction": "plan_sprint",
+      "nextTaskId": null,
+      "blockers": [],
+      "note": "Continuar con Sprint 2 en una sesión fresca; priorizar listado y filtros de gastos.",
+      "lastUpdated": "2026-07-31"
+    },
+    "author": {
+      "name": "Roimer Peraza",
+      "email": "joisephdev@gmail.com",
+      "source": "git",
+      "capturedAt": "2026-07-31T15:07:42.870Z"
+    }
+  },
+  "projectScopeBefore": {
+    "id": "gastos-api",
+    "title": "API REST/JSON para registrar y consultar gastos personales",
+    "status": "active"
+  },
+  "projectScopeAfter": {
+    "id": "gastos-api",
+    "title": "API REST/JSON para registrar y consultar gastos personales",
+    "status": "active"
+  },
+  "digests": {
+    "beforeClose": "cb7c0b232289689111684322a7aea3e67fa5fca4eb7130b05b986f0e2ea12137",
+    "intendedAfterClose": "a571fcf4122703db7e313521d9ab8a627cec936bb90e202f562b3956ddc4f261",
+    "projectScopeBefore": "ad8dad68f5b9451b777167febd3e54338e3fad1a979d4daf9de7b47a951c95e7",
+    "projectScopeAfter": "ad8dad68f5b9451b777167febd3e54338e3fad1a979d4daf9de7b47a951c95e7",
+    "legacySnapshot": "58ed7abdf3f7049f68dffb961ca698ba1d51f6e80373654cc95c66c63b6fbe47",
+    "narrative": "88286bbc3c27adb998d189e0898456aad3e5defd7258d9e82b10d50875ebeaa7"
+  }
+}

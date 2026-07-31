@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 4,
+  "artifactRoot": ".agents/kyro/scopes",
+  "scopes": [
+    {
+      "id": "gastos-api",
+      "title": "API REST/JSON para registrar y consultar gastos personales",
+      "status": "completed"
+    }
+  ]
+}
