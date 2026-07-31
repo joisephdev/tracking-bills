@@ -1,0 +1,9 @@
+{"v":1,"ts":"2026-07-31T18:52:15.035Z","scope":"proto-first-contracts","type":"tool_command_run","surface":"cli","command":"plan","args":{"mode":"init"}}
+{"v":1,"ts":"2026-07-31T19:39:15.079Z","scope":"proto-first-contracts","type":"tool_command_run","surface":"cli","command":"plan","args":{"mode":"sprint"}}
+{"v":1,"ts":"2026-07-31T19:39:23.222Z","scope":"proto-first-contracts","type":"validation_result","source":"analyze","blocking":false,"findingCount":5,"codes":["A001","A002","A003","A004","A005"]}
+{"v":1,"ts":"2026-07-31T19:39:59.921Z","scope":"proto-first-contracts","type":"tool_command_run","surface":"cli","command":"scenario add","args":{"id":"S6"}}
+{"v":1,"ts":"2026-07-31T19:40:00.037Z","scope":"proto-first-contracts","type":"tool_command_run","surface":"cli","command":"scenario add","args":{"id":"S7"}}
+{"v":1,"ts":"2026-07-31T19:40:00.152Z","scope":"proto-first-contracts","type":"tool_command_run","surface":"cli","command":"scenario add","args":{"id":"S8"}}
+{"v":1,"ts":"2026-07-31T19:40:00.268Z","scope":"proto-first-contracts","type":"tool_command_run","surface":"cli","command":"scenario add","args":{"id":"S9"}}
+{"v":1,"ts":"2026-07-31T19:40:00.386Z","scope":"proto-first-contracts","type":"tool_command_run","surface":"cli","command":"scenario add","args":{"id":"S10"}}
+{"v":1,"ts":"2026-07-31T19:40:15.273Z","scope":"proto-first-contracts","type":"validation_result","source":"analyze","blocking":false,"findingCount":5,"codes":["A001","A002","A003","A004","A005"]}

@@ -6,6 +6,11 @@
       "id": "gastos-api",
       "title": "API REST/JSON para registrar y consultar gastos personales",
       "status": "completed"
+    },
+    {
+      "id": "proto-first-contracts",
+      "title": "Contratos proto-first como única fuente de verdad de la API",
+      "status": "active"
     }
   ]
 }
