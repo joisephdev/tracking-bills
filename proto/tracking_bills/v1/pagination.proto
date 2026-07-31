@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package tracking_bills.v1;
+
+// Pagination metadata shared by list responses.
+//
+// JSON mapping is lowerCamelCase (hasNextPage), mirroring the current
+// HTTP contract.
+message PaginationMeta {
+  // 1-based page number. JSON: "page". Defaults to 1.
+  int32 page = 1;
+  // Page size, between 1 and 100. JSON: "limit". Defaults to 20.
+  int32 limit = 2;
+  // Total number of records matching the query. JSON: "total".
+  int32 total = 3;
+  // True when page * limit < total. JSON: "hasNextPage".
+  bool has_next_page = 4;
+}

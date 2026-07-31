@@ -1,0 +1,16 @@
+# Buf code generation (v2) — TypeScript is generated from proto/ into src/gen.
+# protoc-gen-ts_proto resolves from node_modules/.bin when run via npm scripts.
+#
+# Options:
+# - onlyTypes=true: message/enum types only — no runtime stubs and no gRPC
+#   dependencies in this phase (NestJS adoption happens in a later sprint).
+# - esModuleInterop=true: matches the repository tsconfig.
+# - snakeToCamel stays at its default (keys+json) so generated fields are
+#   camelCase, mirroring the current HTTP JSON contract (createdAt, hasNextPage).
+version: v2
+plugins:
+  - local: protoc-gen-ts_proto
+    out: src/gen
+    opt:
+      - onlyTypes=true
+      - esModuleInterop=true

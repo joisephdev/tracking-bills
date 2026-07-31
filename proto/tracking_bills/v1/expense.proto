@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package tracking_bills.v1;
+
+// Canonical expense contract.
+//
+// Financial invariant: monetary amounts are ALWAYS decimal text (string),
+// never numeric types, in proto, JSON and SQLite alike. Floating point is
+// forbidden for money.
+
+// A registered personal expense.
+message Expense {
+  // Stable identifier (UUID v4). JSON: "id".
+  string id = 1;
+  // Occurrence date as YYYY-MM-DD (ISO-8601 calendar date). JSON: "date".
+  string date = 2;
+  // Positive decimal amount as text, e.g. "10.10". Never a numeric type.
+  // JSON: "amount".
+  string amount = 3;
+  // ISO 4217 currency code, three uppercase letters, e.g. "USD".
+  // JSON: "currency".
+  string currency = 4;
+  // Expense category, normalized by the domain (trimmed, whitespace
+  // collapsed, lowercased). JSON: "category".
+  string category = 5;
+  // Creation timestamp as ISO-8601, e.g. "2026-07-31T18:00:00.000Z".
+  // JSON: "createdAt" (lowerCamelCase mapping of created_at).
+  string created_at = 6;
+}
+
+// Request to register a new expense. HTTP mirror: POST /expenses body.
+message CreateExpenseRequest {
+  // Occurrence date as YYYY-MM-DD. JSON: "date".
+  string date = 1;
+  // Positive decimal amount as text. JSON: "amount".
+  string amount = 2;
+  // ISO 4217 currency code. JSON: "currency".
+  string currency = 3;
+  // Raw category; the domain normalizes it before persisting.
+  // JSON: "category".
+  string category = 4;
+}
+
+// Response to CreateExpense.
+//
+// The HTTP boundary unwraps this envelope and returns the bare Expense
+// JSON (201 body), preserving the legacy REST contract. The wrapper only
+// exists to satisfy RPC naming standards.
+message CreateExpenseResponse {
+  // The newly created expense.
+  Expense expense = 1;
+}
+
+// Request to fetch a single expense. HTTP mirror: GET /expenses/:id.
+message GetExpenseRequest {
+  // Expense identifier (UUID v4). JSON: "id".
+  string id = 1;
+}
+
+// Response to GetExpense.
+//
+// The HTTP boundary unwraps this envelope and returns the bare Expense
+// JSON (200 body), preserving the legacy REST contract.
+message GetExpenseResponse {
+  // The requested expense.
+  Expense expense = 1;
+}
+
+// Request to list expenses with filters and pagination.
+// HTTP mirror: GET /expenses query parameters.
+message ListExpensesRequest {
+  // 1-based page number, defaults to 1. JSON: "page".
+  int32 page = 1;
+  // Page size, between 1 and 100, defaults to 20. JSON: "limit".
+  int32 limit = 2;
+  // Inclusive lower bound date as YYYY-MM-DD. JSON: "dateFrom".
+  string date_from = 3;
+  // Inclusive upper bound date as YYYY-MM-DD; must not precede date_from.
+  // JSON: "dateTo".
+  string date_to = 4;
+  // Category filter; normalized by the domain before matching.
+  // JSON: "category".
+  string category = 5;
+}
+
+// Paginated expense collection. HTTP mirror: GET /expenses 200 body.
+//
+// Fields are flat (not nested under a pagination object) to mirror the
+// legacy JSON contract exactly: { items, page, limit, total, hasNextPage }.
+message ListExpensesResponse {
+  // Expenses of the current page, ordered stably. JSON: "items".
+  repeated Expense items = 1;
+  // 1-based page number served. JSON: "page".
+  int32 page = 2;
+  // Page size used. JSON: "limit".
+  int32 limit = 3;
+  // Total records matching the filters. JSON: "total".
+  int32 total = 4;
+  // True when page * limit < total. JSON: "hasNextPage".
+  bool has_next_page = 5;
+}

@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package tracking_bills.v1;
+
+// Canonical error contract of the public API.
+//
+// Wire shape (JSON): { "error": { "code": "...", "message": "..." } }.
+// Human-readable messages are in Spanish by product contract; this schema
+// defines the shape, not the texts.
+
+// Stable machine-readable error codes.
+//
+// JSON mapping: the HTTP boundary serializes these as the bare string codes
+// used by the legacy contract (NOT_FOUND, VALIDATION_ERROR,
+// PERSISTENCE_UNAVAILABLE, INTERNAL_ERROR), without the enum prefix.
+enum ErrorCode {
+  // Proto3 required zero value. Never emitted by the API.
+  ERROR_CODE_UNSPECIFIED = 0;
+  // Resource not found or unknown route. HTTP 404.
+  ERROR_CODE_NOT_FOUND = 1;
+  // Invalid request input. HTTP 422.
+  ERROR_CODE_VALIDATION_ERROR = 2;
+  // Persistence layer unavailable. HTTP 503.
+  ERROR_CODE_PERSISTENCE_UNAVAILABLE = 3;
+  // Unexpected server failure, no stack trace exposed. HTTP 500.
+  ERROR_CODE_INTERNAL_ERROR = 4;
+}
+
+// Error payload carried inside every error response.
+message Error {
+  // Machine-readable code identifying the failure class.
+  ErrorCode code = 1;
+  // Human-readable description (Spanish). JSON: "message".
+  string message = 2;
+}
+
+// Top-level error envelope returned by every failed request.
+message ErrorResponse {
+  // Error detail. JSON: "error".
+  Error error = 1;
+}

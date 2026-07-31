@@ -1,0 +1,12 @@
+# Buf configuration (v2) — canonical contract schema lives under proto/.
+# Lint uses the STANDARD rule set; breaking detection runs at FILE level
+# (npm run proto:lint / npm run proto:breaking).
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE
