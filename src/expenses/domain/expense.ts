@@ -17,6 +17,14 @@ export interface NewExpense {
   category: string;
 }
 
+/**
+ * Creates a new expense with a stable identifier and normalized category.
+ *
+ * @param input: Expense fields without id or createdAt [NewExpense].
+ * @param now: Creation timestamp [Date].
+ *
+ * @returns: A fully populated expense [Expense].
+ */
 export function newExpense(input: NewExpense, now = new Date()): Expense {
   return {
     id: randomUUID(),
@@ -28,6 +36,13 @@ export function newExpense(input: NewExpense, now = new Date()): Expense {
   };
 }
 
+/**
+ * Normalizes a category for stable storage and filtering.
+ *
+ * @param category: Raw category text [string].
+ *
+ * @returns: Trimmed, collapsed, lowercased category [string].
+ */
 export function normalizeCategory(category: string): string {
   return category.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es-ES');
 }

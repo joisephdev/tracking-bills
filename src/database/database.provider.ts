@@ -18,9 +18,18 @@ const schema = `
     ON expenses (category, occurred_at, id);
 `;
 
-/** Opens a SQLite database and applies the schema migration idempotently. */
+/**
+ * Opens a SQLite database and applies the schema migration idempotently.
+ *
+ * @param filename: SQLite file path or `:memory:` for an in-memory database [string].
+ *
+ * @returns: An initialized SQLite connection [DatabaseSync].
+ */
 export function openDatabase(filename: string): DatabaseSync {
-  if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true });
+  if (filename !== ':memory:') {
+    mkdirSync(dirname(filename), { recursive: true });
+  }
+
   const database = new DatabaseSync(filename);
   database.exec(schema);
   return database;

@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package tracking_bills.v1;
+
+// Canonical health-check contract. HTTP mirror: GET /health -> 200.
+
+// Request for a health probe. Intentionally empty.
+message GetHealthRequest {}
+
+// Health probe response.
+message GetHealthResponse {
+  // Service status. Always the literal "ok" while the service is up.
+  // JSON: "status".
+  string status = 1;
+  // Probe time as an ISO-8601 timestamp (e.g. 2026-07-31T18:00:00.000Z).
+  // JSON: "timestamp".
+  string timestamp = 2;
+}
+
+// Service health checks.
+//
+// Defined as canonical schema; transport exposure (REST today, optional
+// gRPC later) is decided at the application boundary.
+service HealthService {
+  // Returns the current service status. HTTP mirror: GET /health.
+  rpc GetHealth(GetHealthRequest) returns (GetHealthResponse);
+}

@@ -2,14 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { openDatabase } from '../src/persistence/database.js';
-import { ExpenseRepository } from '../src/expenses/expense-repository.js';
+import { openDatabase } from '../src/database/database.provider';
+import { ExpenseRepository } from '../src/expenses/persistence/expense.repository';
 
 const temporaryDirectories: string[] = [];
 
 afterEach(() => {
   for (const directory of temporaryDirectories.splice(0)) {
-    // Each test owns an isolated directory and removes it after closing SQLite.
     rmSync(directory, { recursive: true, force: true });
   }
 });
@@ -25,11 +24,20 @@ describe('ExpenseRepository', () => {
     const database = openDatabase(':memory:');
     const repository = new ExpenseRepository(database);
 
-    const expense = repository.create({
-      occurredAt: '2026-07-31', amount: '10.10', currency: 'USD', category: '  Comida   fuera ',
-    }, new Date('2026-07-31T12:00:00.000Z'));
+    const expense = repository.create(
+      {
+        occurredAt: '2026-07-31',
+        amount: '10.10',
+        currency: 'USD',
+        category: '  Comida   fuera ',
+      },
+      new Date('2026-07-31T12:00:00.000Z'),
+    );
     const fractional = repository.create({
-      occurredAt: '2026-07-31', amount: '0.10', currency: 'USD', category: 'Comida fuera',
+      occurredAt: '2026-07-31',
+      amount: '0.10',
+      currency: 'USD',
+      category: 'Comida fuera',
     });
 
     expect(expense.id).toMatch(/^[0-9a-f-]{36}$/);
@@ -45,7 +53,10 @@ describe('ExpenseRepository', () => {
     const firstDatabase = openDatabase(filename);
     const firstRepository = new ExpenseRepository(firstDatabase);
     const saved = firstRepository.create({
-      occurredAt: '2026-07-30', amount: '25.00', currency: 'EUR', category: 'Transporte',
+      occurredAt: '2026-07-30',
+      amount: '25.00',
+      currency: 'EUR',
+      category: 'Transporte',
     });
     firstDatabase.close();
 

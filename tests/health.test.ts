@@ -1,12 +1,18 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createApp } from '../src/app.js';
+import { createTestApp } from './test-app';
 
 describe('GET /health', () => {
-  const app = createApp();
+  let app: INestApplication;
+
+  afterEach(async () => {
+    await app?.close();
+  });
 
   it('returns 200 with status ok and timestamp', async () => {
-    const res = await request(app).get('/health');
+    app = await createTestApp();
+    const res = await request(app.getHttpServer()).get('/health');
 
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('status', 'ok');
@@ -15,7 +21,8 @@ describe('GET /health', () => {
   });
 
   it('returns JSON content type', async () => {
-    const res = await request(app).get('/health');
+    app = await createTestApp();
+    const res = await request(app.getHttpServer()).get('/health');
 
     expect(res.headers['content-type']).toMatch(/application\/json/);
   });

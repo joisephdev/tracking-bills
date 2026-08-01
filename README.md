@@ -1,8 +1,11 @@
-# Tracking Bills — API REST/JSON
+# Tracking Bills — API REST/JSON (NestJS)
 
 API REST/JSON single-owner para registrar, persistir y consultar gastos personales.
 
+**Stack:** NestJS 11 · SQLite · Swagger  
 **MVP single-owner**: sin autenticación, sin multiusuario, sin UI.
+
+> Arquitectura y convenciones para agentes: [`AGENTS.md`](./AGENTS.md) (symlink: [`CLAUDE.md`](./CLAUDE.md)).
 
 ## Requisitos
 
@@ -14,10 +17,33 @@ API REST/JSON single-owner para registrar, persistir y consultar gastos personal
 ```bash
 npm install
 cp .env.example .env        # Solo la primera vez
-npm run dev                  # Arranca con recarga automática
+npm run dev                  # nest start --watch
+npm run build
+npm run start
 ```
 
 El servidor escucha en `http://localhost:3000` (configurable con `PORT`).
+
+## Arquitectura
+
+Monolito modular NestJS con capas por feature:
+
+```
+Controller → Service → Repository → SQLite
+                ↓
+             domain/ (reglas puras)
+```
+
+Módulos actuales: `HealthModule`, `ExpensesModule`.  
+Ver estructura completa en [`AGENTS.md`](./AGENTS.md).
+
+## Documentación OpenAPI / Swagger
+
+- **Swagger UI:** [http://localhost:3000/docs](http://localhost:3000/docs)
+- **JSON:** [http://localhost:3000/docs/openapi.json](http://localhost:3000/docs/openapi.json)
+- **YAML:** [http://localhost:3000/docs/openapi.yaml](http://localhost:3000/docs/openapi.yaml)
+
+La especificación se genera desde decoradores `@nestjs/swagger` en el código.
 
 ## Endpoints
 

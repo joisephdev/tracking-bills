@@ -1,0 +1,765 @@
+{
+  "schemaVersion": 1,
+  "kind": "kyro.sprint-close-checkpoint",
+  "checkpointId": "9e13bb5d7bfa7a83733e8466448346859a622418f1ae29dcf055bbf0f0d4e06c",
+  "createdAt": "2026-08-01T11:30:31.578Z",
+  "identity": {
+    "scope": "proto-first-contracts",
+    "sprintN": 2,
+    "sprintSlug": "adopt-generated-contracts"
+  },
+  "close": {
+    "outcome": "shipped",
+    "note": null,
+    "summary": null,
+    "recommendations": [],
+    "learnings": []
+  },
+  "paths": {
+    "legacySnapshot": ".agents/kyro/scopes/proto-first-contracts/archive/sprint-002-adopt-generated-contracts.json",
+    "narrative": ".agents/kyro/scopes/proto-first-contracts/archive/sprint-002-adopt-generated-contracts.md"
+  },
+  "beforeClose": {
+    "schemaVersion": 4,
+    "scope": "proto-first-contracts",
+    "title": "Contratos proto-first como única fuente de verdad de la API",
+    "status": "planning",
+    "objective": "Definir todo el contrato de la API (mensajes, errores, servicios) en archivos .proto canónicos bajo proto/, generar el TypeScript consumido por NestJS desde ellos, y eliminar toda definición de contrato suelta, preservando el contrato HTTP/JSON actual sin regresiones.",
+    "successCriteria": [
+      "Cualquier cambio al contrato de la API exige editar primero un archivo .proto; una verificación automática falla si el código generado difiere de los protos (drift check).",
+      "Los cambios breaking del contrato se detectan automáticamente antes de integrarse (buf breaking contra main).",
+      "El contrato HTTP/JSON público se comporta idéntico: toda la suite de integración existente pasa sin modificar expectativas (códigos, cuerpos, mensajes de error en español, montos como string).",
+      "Existe exactamente una definición canónica por concepto de contrato (Expense, errores, paginación, health); las definiciones TypeScript duplicadas quedan eliminadas o generadas.",
+      "La documentación servida en /docs y la guía de agentes (AGENTS.md) reflejan el contrato derivado de los protos y el flujo de trabajo proto-first."
+    ],
+    "spec": {
+      "requirements": [
+        {
+          "id": "R1",
+          "statement": "Todo mensaje, enum y servicio del contrato de la API debe estar definido en archivos .proto bajo proto/tracking_bills/v1/ como única fuente de verdad; ningún tipo de contrato puede existir solo en TypeScript.",
+          "priority": "must",
+          "rationale": "Es el principio rector del scope: nada del contrato queda suelto fuera de los .proto."
+        },
+        {
+          "id": "R2",
+          "statement": "El toolchain Buf (buf.yaml v2) debe ejecutar lint STANDARD, detección de breaking changes nivel FILE y generación de código mediante scripts npm reproducibles desde un clon limpio, sin instalaciones globales.",
+          "priority": "must",
+          "rationale": "Sin lint y breaking detection automáticos, el esquema canónico no aporta gobernanza real del contrato."
+        },
+        {
+          "id": "R3",
+          "statement": "El TypeScript del contrato debe generarse determinísticamente desde los protos hacia un directorio dedicado de código generado, committeado y protegido por un drift check; está prohibido editarlo a mano.",
+          "priority": "must",
+          "rationale": "El código generado committeado mantiene npm install && npm test autocontenido y el drift check garantiza sincronía proto ↔ TS."
+        },
+        {
+          "id": "R4",
+          "statement": "Las capas de NestJS (controllers, services, DTOs) deben consumir los tipos generados; las definiciones duplicadas hand-written (Expense en dominio/DTO/service, enums de error, DTO de health) deben eliminarse o quedar como shells verificados por el compilador contra los tipos generados.",
+          "priority": "must",
+          "rationale": "La fragmentación actual (3+ definiciones de Expense, enum de errores duplicado) es la deuda estructural que este scope elimina."
+        },
+        {
+          "id": "R5",
+          "statement": "El contrato HTTP/JSON público debe preservarse sin cambios breaking: rutas, códigos de estado, forma de los cuerpos (camelCase), mensajes de error en español y semántica de paginación idénticos al baseline.",
+          "priority": "must",
+          "rationale": "La migración es estructural; los clientes existentes y la suite de integración definen la ley del producto."
+        },
+        {
+          "id": "R6",
+          "statement": "Los montos monetarios deben modelarse como string decimal en proto, JSON y SQLite, y las fechas como string YYYY-MM-DD, con el formato documentado en comentarios del proto.",
+          "priority": "must",
+          "rationale": "Invariante financiera del producto: nunca representar dinero con tipos numéricos de punto flotante."
+        },
+        {
+          "id": "R7",
+          "statement": "La documentación OpenAPI servida en /docs debe derivarse del contrato proto (sustituyendo los decoradores @nestjs/swagger como fuente de verdad), registrando un nuevo ADR que supersede ADR-0005.",
+          "priority": "should",
+          "rationale": "Mientras Swagger se genere desde decoradores, el proto no es la única fuente de verdad y el drift reaparece."
+        },
+        {
+          "id": "R8",
+          "statement": "Los servicios definidos en proto (ExpensesService, HealthService) pueden exponerse opcionalmente vía gRPC híbrido con @nestjs/microservices para consumidores internos futuros (Reports, AI).",
+          "priority": "could",
+          "rationale": "El transporte gRPC solo se justifica cuando exista un consumidor interno; definir los RPCs en proto ya deja el camino preparado."
+        },
+        {
+          "id": "R9",
+          "statement": "AGENTS.md (y CLAUDE.md) y README.md deben documentar el flujo proto-first (editar proto → buf lint → buf generate → implementar) y la nueva estructura de directorios.",
+          "priority": "must",
+          "rationale": "AGENTS.md es la fuente única de verdad para agentes; sin actualizarla, el flujo proto-first no es gobernable."
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "S1",
+          "requirement": "R1",
+          "given": "El árbol proto/tracking_bills/v1/ está completo",
+          "when": "Un desarrollador busca la definición de cualquier mensaje, enum o servicio del contrato HTTP actual (Expense, errores, paginación, health)",
+          "then": "Encuentra exactamente una definición canónica en un archivo .proto, sin conceptos del contrato ausentes"
+        },
+        {
+          "id": "S2",
+          "requirement": "R2",
+          "given": "Un clon limpio del repositorio tras npm install",
+          "when": "Se ejecuta npm run proto:lint y npm run proto:generate",
+          "then": "Ambos comandos completan sin errores y sin requerir binarios instalados globalmente"
+        },
+        {
+          "id": "S3",
+          "requirement": "R2",
+          "given": "Una edición que rompe el contrato en un .proto (p. ej. renombrar o eliminar un campo)",
+          "when": "Se ejecuta npm run proto:breaking contra la rama main",
+          "then": "El comando falla señalando el cambio breaking"
+        },
+        {
+          "id": "S4",
+          "requirement": "R3",
+          "given": "src/gen está committeado y sincronizado con los protos",
+          "when": "Se ejecuta npm run proto:check",
+          "then": "Pasa; y si alguien edita src/gen a mano o cambia un proto sin regenerar, falla"
+        },
+        {
+          "id": "S5",
+          "requirement": "R6",
+          "given": "El mensaje Expense generado desde expense.proto",
+          "when": "Se inspeccionan sus tipos TypeScript generados",
+          "then": "amount, date y created_at son string (nunca number), los nombres de campo quedan en camelCase (createdAt, hasNextPage) y el formato está documentado en el proto"
+        },
+        {
+          "id": "S6",
+          "requirement": "R4",
+          "given": "Las capas NestJS fueron migradas a los tipos generados",
+          "when": "Se buscan definiciones hand-written de conceptos del contrato (Expense, códigos de error, health, paginación) en src/",
+          "then": "Solo existen los tipos generados en src/gen o shells verificados por el compilador contra ellos; las definiciones duplicadas fueron eliminadas"
+        },
+        {
+          "id": "S7",
+          "requirement": "R5",
+          "given": "La adopción de tipos generados está completa en controllers, services y DTOs",
+          "when": "Se ejecuta la suite de integración existente sin modificar sus expectativas",
+          "then": "Todas las pruebas pasan: rutas, códigos de estado, cuerpos camelCase, mensajes de error en español y paginación idénticos al baseline"
+        },
+        {
+          "id": "S8",
+          "requirement": "R7",
+          "given": "El documento OpenAPI servido en /docs se deriva del contrato proto",
+          "when": "Un cliente compara los esquemas de /docs/openapi.json con los mensajes .proto",
+          "then": "Coinciden sin drift, y existe un ADR que supersede ADR-0005 declarando proto como fuente de verdad"
+        },
+        {
+          "id": "S9",
+          "requirement": "R8",
+          "given": "Existe un consumidor interno que justifica transporte gRPC y se decidió exponerlo",
+          "when": "Se habilita la app híbrida con @nestjs/microservices sobre los servicios definidos en proto",
+          "then": "Los RPCs ExpensesService/HealthService responden por gRPC sin alterar el contrato REST público"
+        },
+        {
+          "id": "S10",
+          "requirement": "R9",
+          "given": "El flujo proto-first está operativo",
+          "when": "Un agente o contribuidor consulta AGENTS.md o README.md",
+          "then": "Encuentra documentado el flujo editar proto → buf lint → buf generate → implementar, la estructura proto/ y la prohibición de editar src/gen"
+        }
+      ],
+      "nonGoals": [
+        "Dividir el monolito en microservicios o servicios separados.",
+        "Reemplazar REST/JSON como transporte público por gRPC.",
+        "Cambiar el motor de persistencia, el esquema SQLite o introducir un ORM.",
+        "Introducir autenticación, multiusuario o versionado breaking de la API (v2).",
+        "Publicar los protos en un registro externo (BSR) o extraerlos a un repositorio compartido en esta fase.",
+        "Agregar UI o nuevos endpoints de negocio."
+      ],
+      "openQuestions": []
+    },
+    "clarifications": [],
+    "conventions": [],
+    "adrs": [],
+    "roadmap": {
+      "plannedSprintCount": 3,
+      "sizingRationale": "Tres unidades de riesgo independientes con triggers de corte explícitos. Sprint 1 prueba la fundación (protos + toolchain + codegen) sin tocar el runtime: si el codegen no reproduce el wire format actual (camelCase, montos string), se corrige aquí sin riesgo. Sprint 2 adopta los tipos generados en las capas NestJS manteniendo neutralidad de contrato verificada por la suite existente: es la unidad de mayor riesgo de regresión y merece revisión end-to-end propia. Sprint 3 mueve la fuente de verdad de OpenAPI a los protos y cierra documentación/ADRs: solo es seguro después de que la adopción quedó probada como neutral. No hay cuarto sprint: gRPC híbrido (R8) es could y solo se planifica si aparece un consumidor interno.",
+      "sprints": [
+        {
+          "n": 1,
+          "slug": "proto-foundation",
+          "title": "Fundación proto: esquema canónico, Buf y codegen",
+          "state": "closed"
+        },
+        {
+          "n": 2,
+          "slug": "adopt-generated-contracts",
+          "title": "Adopción de tipos generados en las capas NestJS sin romper el contrato",
+          "state": "active"
+        },
+        {
+          "n": 3,
+          "slug": "openapi-from-proto-y-gobernanza",
+          "title": "OpenAPI derivado de proto, ADRs y documentación de gobernanza",
+          "state": "planned"
+        }
+      ]
+    },
+    "ledger": [
+      {
+        "n": 1,
+        "slug": "proto-foundation",
+        "outcome": "shipped",
+        "closedAt": "2026-08-01",
+        "archive": "archive/sprint-001-proto-foundation.md",
+        "snapshot": "archive/sprint-001-proto-foundation.json",
+        "checkpoint": "archive/sprint-001-proto-foundation.checkpoint.json",
+        "checkpointSha256": "8505eb39fa02ed91dee61852156426aacf7d6e086ab20a16f3a1947c3b1d16d0"
+      }
+    ],
+    "previousSprint": {
+      "n": 1,
+      "slug": "proto-foundation",
+      "outcome": "shipped",
+      "summary": "Establecer proto/ como esquema canónico del contrato completo (mensajes, enums y servicios) con toolchain Buf v2 y generación de TypeScript verificada por drift check, sin tocar el runtime NestJS."
+    },
+    "activeSprint": {
+      "n": 2,
+      "slug": "adopt-generated-contracts",
+      "title": "Adopción de tipos generados en las capas NestJS sin romper el contrato",
+      "objective": "Hacer que controllers, services y DTOs de NestJS consuman los tipos generados en src/gen, eliminar las definiciones de contrato duplicadas, y preservar byte-a-byte el contrato HTTP/JSON verificado por la suite de integración existente.",
+      "status": "complete",
+      "phases": [
+        {
+          "id": "P1",
+          "title": "Frontera de errores y mapeo de códigos",
+          "objective": "Conectar el enum ErrorCode generado con el envelope JSON legacy { error: { code, message } } sin cambiar códigos string ni mensajes en español.",
+          "status": "done",
+          "tasks": [
+            {
+              "id": "T1.1",
+              "title": "Mapper ErrorCode generado ↔ códigos string legacy",
+              "description": "Crear un mapper de frontera (p. ej. src/common/exceptions/error-code.mapper.ts) que traduzca ErrorCode generado (ERROR_CODE_NOT_FOUND, etc.) a/desde los strings legacy NOT_FOUND, VALIDATION_ERROR, PERSISTENCE_UNAVAILABLE, INTERNAL_ERROR. ERROR_CODE_UNSPECIFIED nunca se emite. Actualizar AppException / AppExceptionFilter para tipar con el enum generado o el mapper, manteniendo el cuerpo JSON exacto { error: { code, message } } y los status HTTP 404/422/503/500. ErrorResponseDto queda como shell Swagger que implementa o reexporta la forma del ErrorResponse generado.",
+              "files_to_touch": [
+                "src/common/exceptions/error-code.mapper.ts",
+                "src/common/exceptions/app.exception.ts",
+                "src/common/exceptions/app-exception.filter.ts",
+                "src/common/dto/error-response.dto.ts",
+                "tests/errors.test.ts"
+              ],
+              "context": "Carry-forward Sprint 1 (T2.1 notes): el mapeo enum→string legacy es trabajo de Sprint 2. R4/R5: eliminar AppErrorCode duplicado; no cambiar mensajes en español ni forma del envelope. Convención: imports al tope; switch exhaustivo con never en default sobre ErrorCode.",
+              "acceptance_criteria": [
+                "AppErrorCode hand-written queda eliminado; el código usa ErrorCode generado o el mapper.",
+                "Las respuestas de error siguen siendo { error: { code, message } } con los cuatro códigos string legacy (nunca ERROR_CODE_* ni UNSPECIFIED).",
+                "tests/errors.test.ts (o equivalentes) pasan sin cambiar expectativas de contrato."
+              ],
+              "depends_on": [],
+              "scenario_refs": [
+                "S6",
+                "S7"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Added error-code.mapper.ts with toLegacyErrorCode/fromLegacyErrorCode and exhaustive switches over ErrorCode (UNSPECIFIED/UNRECOGNIZED never emitted). AppException now stores generated ErrorCode and serializes legacy strings via the mapper. AppExceptionFilter uses toLegacyErrorCode for NOT_FOUND/INTERNAL_ERROR paths. AppErrorCode type removed. ErrorResponseDto is a Swagger shell typed with LegacyErrorCode for the wire envelope (proto Error uses numeric enum; HTTP emits bare strings per proto comments).",
+                "validation": [
+                  "rg AppErrorCode over src/tests: NO_AppErrorCode",
+                  "npx vitest run tests/errors.test.ts: 2/2 passed; expectations unchanged (code NOT_FOUND string)",
+                  "npx tsc --noEmit TSC_EXIT=0"
+                ],
+                "files_changed": [
+                  "src/common/exceptions/error-code.mapper.ts",
+                  "src/common/exceptions/app.exception.ts",
+                  "src/common/exceptions/app-exception.filter.ts",
+                  "src/common/dto/error-response.dto.ts"
+                ],
+                "by": "maker",
+                "recordedAt": "2026-08-01T11:18:28.228Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "AppErrorCode hand-written queda eliminado; el código usa ErrorCode generado o el mapper.",
+                  "Las respuestas de error siguen siendo { error: { code, message } } con los cuatro códigos string legacy (nunca ERROR_CODE_* ni UNSPECIFIED).",
+                  "tests/errors.test.ts (o equivalentes) pasan sin cambiar expectativas de contrato."
+                ],
+                "findings": [],
+                "by": "cursor-agent-checker",
+                "reviewedAt": "2026-08-01T11:18:28.350Z"
+              }
+            }
+          ]
+        },
+        {
+          "id": "P2",
+          "title": "Adopción en Expenses y Health",
+          "objective": "Sustituir SerializedExpense, DTOs hand-written y HealthResponseDto por tipos generados (o shells implements-checked), con mapper dominio occurredAt ↔ date del contrato.",
+          "status": "done",
+          "tasks": [
+            {
+              "id": "T2.1",
+              "title": "DTOs de expenses como shells sobre tipos generados",
+              "description": "Refactorizar src/expenses/dto/expense.dto.ts para que CreateExpenseDto, ExpenseResponseDto, ExpenseListResponseDto y ListExpensesQueryDto sean clases thin con @ApiProperty que implementen (implements) CreateExpenseRequest, Expense, ListExpensesResponse y ListExpensesRequest generados (ajustando opcionales de query si el generado usa string required — usar Partial/Pick o campos opcionales documentados sin romper el wire). Eliminar campos hand-written que no existan en el proto. Mantener ejemplos Swagger equivalentes.",
+              "files_to_touch": [
+                "src/expenses/dto/expense.dto.ts",
+                "src/gen/tracking_bills/v1/expense.ts"
+              ],
+              "context": "Finding 03 option (a): shells decorated implements-checked; OpenAPI-from-proto es Sprint 3. ListExpensesRequest generado tiene page/limit como number y dateFrom/dateTo/category como string required — en HTTP query llegan como string|undefined; el service ya parsea; el DTO de query puede tipar campos opcionales y seguir siendo estructuralmente compatible en lo que el controller pasa al service.",
+              "acceptance_criteria": [
+                "Los DTOs de expenses no redeclaran campos fuera del contrato proto; usan implements (o alias tipado) sobre tipos de src/gen.",
+                "Decoradores @ApiProperty se conservan para /docs (SSOT OpenAPI sigue en decoradores hasta Sprint 3).",
+                "Compilación TypeScript sin errores en el módulo expenses."
+              ],
+              "depends_on": [],
+              "scenario_refs": [
+                "S6"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Refactored expense.dto.ts: CreateExpenseDto implements CreateExpenseRequest, ExpenseResponseDto implements Expense, ExpenseListResponseDto implements ListExpensesResponse. ListExpensesQueryDto implements ListExpensesQueryWire (page/limit as optional strings for Express query parsing; dateFrom/dateTo/category typed from ListExpensesRequest). All @ApiProperty decorators retained for /docs. No fields outside the proto contract.",
+                "validation": [
+                  "npx tsc --noEmit TSC_EXIT=0",
+                  "DTO classes use implements against src/gen types (CreateExpenseRequest, Expense, ListExpensesResponse) or ListExpensesQueryWire derived from ListExpensesRequest"
+                ],
+                "files_changed": [
+                  "src/expenses/dto/expense.dto.ts"
+                ],
+                "by": "maker",
+                "recordedAt": "2026-08-01T11:18:51.332Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "Los DTOs de expenses no redeclaran campos fuera del contrato proto; usan implements (o alias tipado) sobre tipos de src/gen.",
+                  "Decoradores @ApiProperty se conservan para /docs (SSOT OpenAPI sigue en decoradores hasta Sprint 3).",
+                  "Compilación TypeScript sin errores en el módulo expenses."
+                ],
+                "findings": [],
+                "by": "cursor-agent-checker",
+                "reviewedAt": "2026-08-01T11:18:51.446Z"
+              }
+            },
+            {
+              "id": "T2.2",
+              "title": "ExpensesService consume tipos generados y elimina SerializedExpense",
+              "description": "Cambiar ExpensesService para tipar create/findById/list con CreateExpenseRequest, Expense y ListExpensesResponse generados (o los DTO shells). Eliminar la interfaz SerializedExpense y ExpenseListResult. Mantener el mapper dominio: domain Expense.occurredAt ↔ contrato date (serializeExpense / parseExpense). Validación y mensajes en español intactos. Unwrap conceptual: el HTTP sigue devolviendo Expense plano, no CreateExpenseResponse/GetExpenseResponse wrappers (como documentan los protos).",
+              "files_to_touch": [
+                "src/expenses/expenses.service.ts",
+                "src/expenses/domain/expense.ts",
+                "tests/proto-parity.test.ts"
+              ],
+              "context": "Domain Expense puede conservar occurredAt internamente (persistencia SQLite); el contrato público usa date. Actualizar tests/proto-parity.test.ts si deja de importar SerializedExpense — ligar Expense generado al shape público que el service exporta/retorna.",
+              "acceptance_criteria": [
+                "SerializedExpense y ExpenseListResult hand-written quedan eliminados.",
+                "create/findById retornan Expense generado (date, amount string, createdAt camelCase); list retorna ListExpensesResponse generado.",
+                "La lógica de validación y mensajes en español no cambia; montos siguen siendo string."
+              ],
+              "depends_on": [
+                "T2.1"
+              ],
+              "scenario_refs": [
+                "S5",
+                "S6",
+                "S7"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "ExpensesService now returns generated ContractExpense and ListExpensesResponse. Removed SerializedExpense and ExpenseListResult. Domain Expense.occurredAt still maps to contract date via serializeExpense; parseExpense accepts CreateExpenseRequest. Validation messages unchanged (Spanish). HTTP returns flat Expense (no Create/GetExpenseResponse wrappers). Updated proto-parity.test.ts to assert ReturnType<ExpensesService['create'|'list']> against generated types.",
+                "validation": [
+                  "rg SerializedExpense|ExpenseListResult over src/tests: NO_legacy_aliases",
+                  "npx tsc --noEmit TSC_EXIT=0; tsc -p tsconfig.proto-parity.json PARITY_TSC_EXIT=0",
+                  "npx vitest run tests/proto-parity.test.ts: 2/2 passed"
+                ],
+                "files_changed": [
+                  "src/expenses/expenses.service.ts",
+                  "tests/proto-parity.test.ts"
+                ],
+                "by": "maker",
+                "recordedAt": "2026-08-01T11:19:30.008Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "SerializedExpense y ExpenseListResult hand-written quedan eliminados.",
+                  "create/findById retornan Expense generado (date, amount string, createdAt camelCase); list retorna ListExpensesResponse generado.",
+                  "La lógica de validación y mensajes en español no cambia; montos siguen siendo string."
+                ],
+                "findings": [],
+                "by": "cursor-agent-checker",
+                "reviewedAt": "2026-08-01T11:19:30.118Z"
+              }
+            },
+            {
+              "id": "T2.3",
+              "title": "Controllers Expenses y Health tipados con contrato generado",
+              "description": "Actualizar ExpensesController para tipar body/query/respuestas con los DTO shells / tipos generados. Actualizar HealthController: reemplazar HealthResponseDto inline por shell que implementa GetHealthResponse generado (status + timestamp). Confirmar con grep que no quedan definiciones de contrato duplicadas relevantes (SerializedExpense, AppErrorCode, HealthResponseDto suelto) fuera de src/gen y shells.",
+              "files_to_touch": [
+                "src/expenses/expenses.controller.ts",
+                "src/health/health.controller.ts",
+                "src/health/dto/health-response.dto.ts"
+              ],
+              "context": "GetHealthResponse (no HealthResponse) por lint RPC_RESPONSE_STANDARD_NAME del Sprint 1. REST sigue expuesto; no hay gRPC híbrido en este sprint (R8 deferred).",
+              "acceptance_criteria": [
+                "HealthController usa GetHealthResponse (vía shell o tipo generado) con status 'ok' y timestamp ISO-8601.",
+                "ExpensesController tipa create/list/findById con los tipos/DTO del contrato generado.",
+                "grep confirma ausencia de SerializedExpense y AppErrorCode en src/ (salvo comentarios históricos si los hubiera)."
+              ],
+              "depends_on": [
+                "T1.1",
+                "T2.2"
+              ],
+              "scenario_refs": [
+                "S6"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "ExpensesController return types are now generated Expense / ListExpensesResponse; request bodies use CreateExpenseDto / ListExpensesQueryDto shells. HealthController returns GetHealthResponse; inline HealthResponseDto removed in favor of src/health/dto/health-response.dto.ts which implements GetHealthResponse with status 'ok' and ISO-8601 timestamp. Grep confirms no SerializedExpense or AppErrorCode in src/.",
+                "validation": [
+                  "rg SerializedExpense|AppErrorCode over src: NO_SerializedExpense_AppErrorCode",
+                  "HealthResponseDto only as shell implementing GetHealthResponse under src/health/dto/",
+                  "npx tsc --noEmit TSC_EXIT=0; vitest tests/health.test.ts 2/2 passed"
+                ],
+                "files_changed": [
+                  "src/expenses/expenses.controller.ts",
+                  "src/health/health.controller.ts",
+                  "src/health/dto/health-response.dto.ts"
+                ],
+                "by": "maker",
+                "recordedAt": "2026-08-01T11:20:18.826Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "HealthController usa GetHealthResponse (vía shell o tipo generado) con status 'ok' y timestamp ISO-8601.",
+                  "ExpensesController tipa create/list/findById con los tipos/DTO del contrato generado.",
+                  "grep confirma ausencia de SerializedExpense y AppErrorCode en src/ (salvo comentarios históricos si los hubiera)."
+                ],
+                "findings": [],
+                "by": "cursor-agent-checker",
+                "reviewedAt": "2026-08-01T11:20:18.943Z"
+              }
+            }
+          ]
+        },
+        {
+          "id": "P3",
+          "title": "Paridad de contrato y gates",
+          "objective": "Demostrar neutralidad del contrato HTTP con la suite existente y mantener proto:check verde.",
+          "status": "done",
+          "tasks": [
+            {
+              "id": "T3.1",
+              "title": "Suite de integración verde y proto:check",
+              "description": "Ejecutar la suite de integración existente (tests/expenses.test.ts, tests/health.test.ts, tests/errors.test.ts, tests/expense-repository.test.ts) y npm run proto:check. Ajustar solo lo estrictamente necesario en tests si el harness de NestJS lo exige, sin cambiar expectativas de contrato (status codes, cuerpos, mensajes). Actualizar tests/proto-parity.test.ts si los exports del service cambiaron. Documentar en evidencia que R5 se cumple.",
+              "files_to_touch": [
+                "tests/expenses.test.ts",
+                "tests/health.test.ts",
+                "tests/errors.test.ts",
+                "tests/proto-parity.test.ts",
+                "package.json"
+              ],
+              "context": "Trigger de corte del roadmap: adopción probada neutral antes de Sprint 3 (OpenAPI-from-proto). Convención del repo sobre no correr tests sin pedirlo no aplica aquí: esta tarea exige ejecutar la suite como criterio de aceptación del sprint.",
+              "acceptance_criteria": [
+                "npm test pasa con la suite de integración existente sin cambiar expectativas de contrato (códigos, cuerpos camelCase, mensajes en español, montos string).",
+                "npm run proto:check pasa (src/gen sincronizado + typecheck de paridad).",
+                "No quedan imports de tipos de contrato hand-written eliminados; controllers/services usan src/gen o shells."
+              ],
+              "depends_on": [
+                "T2.3"
+              ],
+              "scenario_refs": [
+                "S4",
+                "S5",
+                "S6",
+                "S7"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Full integration suite green with unchanged contract expectations: 5 files / 22 tests passed (expenses, health, errors, expense-repository, proto-parity). npm run proto:check exits 0 (regenerate + git diff --exit-code src/gen + tsc -p tsconfig.proto-parity.json). Controllers/services/DTOs/exceptions import from src/gen; SerializedExpense, ExpenseListResult and AppErrorCode are gone. R5 contract neutrality demonstrated.",
+                "validation": [
+                  "npm test: 5 files, 22 tests passed, TEST_EXIT=0",
+                  "npm run proto:check: PROTO_CHECK_EXIT=0",
+                  "rg SerializedExpense|ExpenseListResult|AppErrorCode: NO_removed_types; src imports from gen/tracking_bills present in expenses, health, common/exceptions"
+                ],
+                "files_changed": [
+                  "src/expenses/expenses.service.ts",
+                  "src/expenses/expenses.controller.ts",
+                  "src/health/health.controller.ts",
+                  "tests/proto-parity.test.ts"
+                ],
+                "by": "maker",
+                "recordedAt": "2026-08-01T11:20:39.169Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "npm test pasa con la suite de integración existente sin cambiar expectativas de contrato (códigos, cuerpos camelCase, mensajes en español, montos string).",
+                  "npm run proto:check pasa (src/gen sincronizado + typecheck de paridad).",
+                  "No quedan imports de tipos de contrato hand-written eliminados; controllers/services usan src/gen o shells."
+                ],
+                "findings": [],
+                "by": "cursor-agent-checker",
+                "reviewedAt": "2026-08-01T11:20:39.284Z"
+              }
+            }
+          ]
+        }
+      ],
+      "emergentTasks": [],
+      "definitionOfDone": [
+        "Todas las tareas tienen evidencia registrada y verdict aprobado.",
+        "Las capas NestJS consumen tipos generados; SerializedExpense y AppErrorCode eliminados.",
+        "La suite de integración existente pasa sin regresiones de contrato.",
+        "npm run proto:check pasa.",
+        "OpenAPI sigue sirviendo /docs vía decoradores (mover SSOT a proto es Sprint 3)."
+      ]
+    },
+    "debt": [],
+    "handoff": {
+      "nextAction": "close_sprint",
+      "nextTaskId": null,
+      "blockers": [],
+      "note": "Task T3.1 passed checker review.",
+      "lastUpdated": "2026-08-01T11:20:39.284Z"
+    },
+    "author": {
+      "name": "Roimer Peraza",
+      "email": "joisephdev@gmail.com",
+      "source": "git",
+      "capturedAt": "2026-07-31T18:52:15.033Z"
+    }
+  },
+  "intendedAfterClose": {
+    "schemaVersion": 4,
+    "scope": "proto-first-contracts",
+    "title": "Contratos proto-first como única fuente de verdad de la API",
+    "status": "planning",
+    "objective": "Definir todo el contrato de la API (mensajes, errores, servicios) en archivos .proto canónicos bajo proto/, generar el TypeScript consumido por NestJS desde ellos, y eliminar toda definición de contrato suelta, preservando el contrato HTTP/JSON actual sin regresiones.",
+    "successCriteria": [
+      "Cualquier cambio al contrato de la API exige editar primero un archivo .proto; una verificación automática falla si el código generado difiere de los protos (drift check).",
+      "Los cambios breaking del contrato se detectan automáticamente antes de integrarse (buf breaking contra main).",
+      "El contrato HTTP/JSON público se comporta idéntico: toda la suite de integración existente pasa sin modificar expectativas (códigos, cuerpos, mensajes de error en español, montos como string).",
+      "Existe exactamente una definición canónica por concepto de contrato (Expense, errores, paginación, health); las definiciones TypeScript duplicadas quedan eliminadas o generadas.",
+      "La documentación servida en /docs y la guía de agentes (AGENTS.md) reflejan el contrato derivado de los protos y el flujo de trabajo proto-first."
+    ],
+    "spec": {
+      "requirements": [
+        {
+          "id": "R1",
+          "statement": "Todo mensaje, enum y servicio del contrato de la API debe estar definido en archivos .proto bajo proto/tracking_bills/v1/ como única fuente de verdad; ningún tipo de contrato puede existir solo en TypeScript.",
+          "priority": "must",
+          "rationale": "Es el principio rector del scope: nada del contrato queda suelto fuera de los .proto."
+        },
+        {
+          "id": "R2",
+          "statement": "El toolchain Buf (buf.yaml v2) debe ejecutar lint STANDARD, detección de breaking changes nivel FILE y generación de código mediante scripts npm reproducibles desde un clon limpio, sin instalaciones globales.",
+          "priority": "must",
+          "rationale": "Sin lint y breaking detection automáticos, el esquema canónico no aporta gobernanza real del contrato."
+        },
+        {
+          "id": "R3",
+          "statement": "El TypeScript del contrato debe generarse determinísticamente desde los protos hacia un directorio dedicado de código generado, committeado y protegido por un drift check; está prohibido editarlo a mano.",
+          "priority": "must",
+          "rationale": "El código generado committeado mantiene npm install && npm test autocontenido y el drift check garantiza sincronía proto ↔ TS."
+        },
+        {
+          "id": "R4",
+          "statement": "Las capas de NestJS (controllers, services, DTOs) deben consumir los tipos generados; las definiciones duplicadas hand-written (Expense en dominio/DTO/service, enums de error, DTO de health) deben eliminarse o quedar como shells verificados por el compilador contra los tipos generados.",
+          "priority": "must",
+          "rationale": "La fragmentación actual (3+ definiciones de Expense, enum de errores duplicado) es la deuda estructural que este scope elimina."
+        },
+        {
+          "id": "R5",
+          "statement": "El contrato HTTP/JSON público debe preservarse sin cambios breaking: rutas, códigos de estado, forma de los cuerpos (camelCase), mensajes de error en español y semántica de paginación idénticos al baseline.",
+          "priority": "must",
+          "rationale": "La migración es estructural; los clientes existentes y la suite de integración definen la ley del producto."
+        },
+        {
+          "id": "R6",
+          "statement": "Los montos monetarios deben modelarse como string decimal en proto, JSON y SQLite, y las fechas como string YYYY-MM-DD, con el formato documentado en comentarios del proto.",
+          "priority": "must",
+          "rationale": "Invariante financiera del producto: nunca representar dinero con tipos numéricos de punto flotante."
+        },
+        {
+          "id": "R7",
+          "statement": "La documentación OpenAPI servida en /docs debe derivarse del contrato proto (sustituyendo los decoradores @nestjs/swagger como fuente de verdad), registrando un nuevo ADR que supersede ADR-0005.",
+          "priority": "should",
+          "rationale": "Mientras Swagger se genere desde decoradores, el proto no es la única fuente de verdad y el drift reaparece."
+        },
+        {
+          "id": "R8",
+          "statement": "Los servicios definidos en proto (ExpensesService, HealthService) pueden exponerse opcionalmente vía gRPC híbrido con @nestjs/microservices para consumidores internos futuros (Reports, AI).",
+          "priority": "could",
+          "rationale": "El transporte gRPC solo se justifica cuando exista un consumidor interno; definir los RPCs en proto ya deja el camino preparado."
+        },
+        {
+          "id": "R9",
+          "statement": "AGENTS.md (y CLAUDE.md) y README.md deben documentar el flujo proto-first (editar proto → buf lint → buf generate → implementar) y la nueva estructura de directorios.",
+          "priority": "must",
+          "rationale": "AGENTS.md es la fuente única de verdad para agentes; sin actualizarla, el flujo proto-first no es gobernable."
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "S1",
+          "requirement": "R1",
+          "given": "El árbol proto/tracking_bills/v1/ está completo",
+          "when": "Un desarrollador busca la definición de cualquier mensaje, enum o servicio del contrato HTTP actual (Expense, errores, paginación, health)",
+          "then": "Encuentra exactamente una definición canónica en un archivo .proto, sin conceptos del contrato ausentes"
+        },
+        {
+          "id": "S2",
+          "requirement": "R2",
+          "given": "Un clon limpio del repositorio tras npm install",
+          "when": "Se ejecuta npm run proto:lint y npm run proto:generate",
+          "then": "Ambos comandos completan sin errores y sin requerir binarios instalados globalmente"
+        },
+        {
+          "id": "S3",
+          "requirement": "R2",
+          "given": "Una edición que rompe el contrato en un .proto (p. ej. renombrar o eliminar un campo)",
+          "when": "Se ejecuta npm run proto:breaking contra la rama main",
+          "then": "El comando falla señalando el cambio breaking"
+        },
+        {
+          "id": "S4",
+          "requirement": "R3",
+          "given": "src/gen está committeado y sincronizado con los protos",
+          "when": "Se ejecuta npm run proto:check",
+          "then": "Pasa; y si alguien edita src/gen a mano o cambia un proto sin regenerar, falla"
+        },
+        {
+          "id": "S5",
+          "requirement": "R6",
+          "given": "El mensaje Expense generado desde expense.proto",
+          "when": "Se inspeccionan sus tipos TypeScript generados",
+          "then": "amount, date y created_at son string (nunca number), los nombres de campo quedan en camelCase (createdAt, hasNextPage) y el formato está documentado en el proto"
+        },
+        {
+          "id": "S6",
+          "requirement": "R4",
+          "given": "Las capas NestJS fueron migradas a los tipos generados",
+          "when": "Se buscan definiciones hand-written de conceptos del contrato (Expense, códigos de error, health, paginación) en src/",
+          "then": "Solo existen los tipos generados en src/gen o shells verificados por el compilador contra ellos; las definiciones duplicadas fueron eliminadas"
+        },
+        {
+          "id": "S7",
+          "requirement": "R5",
+          "given": "La adopción de tipos generados está completa en controllers, services y DTOs",
+          "when": "Se ejecuta la suite de integración existente sin modificar sus expectativas",
+          "then": "Todas las pruebas pasan: rutas, códigos de estado, cuerpos camelCase, mensajes de error en español y paginación idénticos al baseline"
+        },
+        {
+          "id": "S8",
+          "requirement": "R7",
+          "given": "El documento OpenAPI servido en /docs se deriva del contrato proto",
+          "when": "Un cliente compara los esquemas de /docs/openapi.json con los mensajes .proto",
+          "then": "Coinciden sin drift, y existe un ADR que supersede ADR-0005 declarando proto como fuente de verdad"
+        },
+        {
+          "id": "S9",
+          "requirement": "R8",
+          "given": "Existe un consumidor interno que justifica transporte gRPC y se decidió exponerlo",
+          "when": "Se habilita la app híbrida con @nestjs/microservices sobre los servicios definidos en proto",
+          "then": "Los RPCs ExpensesService/HealthService responden por gRPC sin alterar el contrato REST público"
+        },
+        {
+          "id": "S10",
+          "requirement": "R9",
+          "given": "El flujo proto-first está operativo",
+          "when": "Un agente o contribuidor consulta AGENTS.md o README.md",
+          "then": "Encuentra documentado el flujo editar proto → buf lint → buf generate → implementar, la estructura proto/ y la prohibición de editar src/gen"
+        }
+      ],
+      "nonGoals": [
+        "Dividir el monolito en microservicios o servicios separados.",
+        "Reemplazar REST/JSON como transporte público por gRPC.",
+        "Cambiar el motor de persistencia, el esquema SQLite o introducir un ORM.",
+        "Introducir autenticación, multiusuario o versionado breaking de la API (v2).",
+        "Publicar los protos en un registro externo (BSR) o extraerlos a un repositorio compartido en esta fase.",
+        "Agregar UI o nuevos endpoints de negocio."
+      ],
+      "openQuestions": []
+    },
+    "clarifications": [],
+    "conventions": [],
+    "adrs": [],
+    "roadmap": {
+      "plannedSprintCount": 3,
+      "sizingRationale": "Tres unidades de riesgo independientes con triggers de corte explícitos. Sprint 1 prueba la fundación (protos + toolchain + codegen) sin tocar el runtime: si el codegen no reproduce el wire format actual (camelCase, montos string), se corrige aquí sin riesgo. Sprint 2 adopta los tipos generados en las capas NestJS manteniendo neutralidad de contrato verificada por la suite existente: es la unidad de mayor riesgo de regresión y merece revisión end-to-end propia. Sprint 3 mueve la fuente de verdad de OpenAPI a los protos y cierra documentación/ADRs: solo es seguro después de que la adopción quedó probada como neutral. No hay cuarto sprint: gRPC híbrido (R8) es could y solo se planifica si aparece un consumidor interno.",
+      "sprints": [
+        {
+          "n": 1,
+          "slug": "proto-foundation",
+          "title": "Fundación proto: esquema canónico, Buf y codegen",
+          "state": "closed"
+        },
+        {
+          "n": 2,
+          "slug": "adopt-generated-contracts",
+          "title": "Adopción de tipos generados en las capas NestJS sin romper el contrato",
+          "state": "closed"
+        },
+        {
+          "n": 3,
+          "slug": "openapi-from-proto-y-gobernanza",
+          "title": "OpenAPI derivado de proto, ADRs y documentación de gobernanza",
+          "state": "planned"
+        }
+      ]
+    },
+    "ledger": [
+      {
+        "n": 1,
+        "slug": "proto-foundation",
+        "outcome": "shipped",
+        "closedAt": "2026-08-01",
+        "archive": "archive/sprint-001-proto-foundation.md",
+        "snapshot": "archive/sprint-001-proto-foundation.json",
+        "checkpoint": "archive/sprint-001-proto-foundation.checkpoint.json",
+        "checkpointSha256": "8505eb39fa02ed91dee61852156426aacf7d6e086ab20a16f3a1947c3b1d16d0"
+      },
+      {
+        "n": 2,
+        "slug": "adopt-generated-contracts",
+        "outcome": "shipped",
+        "closedAt": "2026-08-01",
+        "archive": "archive/sprint-002-adopt-generated-contracts.md",
+        "snapshot": "archive/sprint-002-adopt-generated-contracts.json",
+        "checkpoint": "archive/sprint-002-adopt-generated-contracts.checkpoint.json",
+        "checkpointSha256": "991f3aef45a0da2f7108ca7759e86d19c898f85ed6c323a36f7143327eca2bcb"
+      }
+    ],
+    "previousSprint": {
+      "n": 2,
+      "slug": "adopt-generated-contracts",
+      "outcome": "shipped",
+      "summary": "Hacer que controllers, services y DTOs de NestJS consuman los tipos generados en src/gen, eliminar las definiciones de contrato duplicadas, y preservar byte-a-byte el contrato HTTP/JSON verificado por la suite de integración existente."
+    },
+    "activeSprint": null,
+    "debt": [],
+    "handoff": {
+      "nextAction": "plan_sprint",
+      "nextTaskId": null,
+      "blockers": [],
+      "note": "Sprint 2 (adopt-generated-contracts) closed as shipped. 1 sprint(s) remain.",
+      "lastUpdated": "2026-08-01"
+    },
+    "author": {
+      "name": "Roimer Peraza",
+      "email": "joisephdev@gmail.com",
+      "source": "git",
+      "capturedAt": "2026-07-31T18:52:15.033Z"
+    }
+  },
+  "projectScopeBefore": {
+    "id": "proto-first-contracts",
+    "title": "Contratos proto-first como única fuente de verdad de la API",
+    "status": "active"
+  },
+  "projectScopeAfter": {
+    "id": "proto-first-contracts",
+    "title": "Contratos proto-first como única fuente de verdad de la API",
+    "status": "active"
+  },
+  "digests": {
+    "beforeClose": "4d1abee14740f93499be03b4a3a7b8b8553ece5e26f68468146d2072c29d783c",
+    "intendedAfterClose": "3773b2fa2a9c579f47f2fb3a05c6e4df0c58a75e9c94a4c785a72eec4db76082",
+    "projectScopeBefore": "6f6c1792e94512de946986d6c55d713321036049f000ed07ad3513074ff58ea6",
+    "projectScopeAfter": "6f6c1792e94512de946986d6c55d713321036049f000ed07ad3513074ff58ea6",
+    "legacySnapshot": "e2201a407243c12f84778796549ac44070ad8b8ff0f5d18bcaf8172d69cb0733",
+    "narrative": "ba14c8350c81157387eb6178a3e76860f0b01a59a58f30e662f58dd442c83240"
+  }
+}

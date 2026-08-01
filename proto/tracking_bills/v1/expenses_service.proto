@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package tracking_bills.v1;
+
+import "tracking_bills/v1/expense.proto";
+
+// Personal expense records.
+//
+// Defined as canonical schema; transport exposure (REST today, optional
+// gRPC later) is decided at the application boundary. Validation error
+// semantics (422 VALIDATION_ERROR, Spanish messages) live in the
+// application layer and are part of the HTTP contract.
+service ExpensesService {
+  // Registers a new expense. HTTP mirror: POST /expenses -> 201.
+  rpc CreateExpense(CreateExpenseRequest) returns (CreateExpenseResponse);
+  // Fetches an expense by identifier. HTTP mirror: GET /expenses/:id
+  // -> 200, or 404 NOT_FOUND when it does not exist.
+  rpc GetExpense(GetExpenseRequest) returns (GetExpenseResponse);
+  // Lists expenses with filters and pagination. HTTP mirror:
+  // GET /expenses -> 200.
+  rpc ListExpenses(ListExpensesRequest) returns (ListExpensesResponse);
+}
