@@ -161,13 +161,13 @@
         "n": 1,
         "slug": "proto-foundation",
         "title": "Fundación proto: esquema canónico, Buf y codegen",
-        "state": "active"
+        "state": "closed"
       },
       {
         "n": 2,
         "slug": "adopt-generated-contracts",
         "title": "Adopción de tipos generados en las capas NestJS sin romper el contrato",
-        "state": "planned"
+        "state": "closed"
       },
       {
         "n": 3,
@@ -177,228 +177,42 @@
       }
     ]
   },
-  "ledger": [],
-  "previousSprint": null,
-  "activeSprint": {
-    "n": 1,
-    "slug": "proto-foundation",
-    "title": "Fundación proto: esquema canónico, Buf y codegen",
-    "objective": "Establecer proto/ como esquema canónico del contrato completo (mensajes, enums y servicios) con toolchain Buf v2 y generación de TypeScript verificada por drift check, sin tocar el runtime NestJS.",
-    "status": "planned",
-    "phases": [
-      {
-        "id": "P1",
-        "title": "Toolchain Buf y estructura de directorios",
-        "objective": "Instalar y configurar el toolchain proto reproducible desde un clon limpio, sin instalaciones globales.",
-        "status": "pending",
-        "tasks": [
-          {
-            "id": "T1.1",
-            "title": "Agregar dependencias Buf/ts-proto y scripts npm",
-            "description": "Instalar como devDependencies las últimas versiones estables de @bufbuild/buf (CLI de Buf empaquetado en npm) y ts-proto (plugin de codegen TypeScript). Agregar scripts npm: proto:lint (buf lint), proto:breaking (buf breaking --against '.git#branch=main'), proto:generate (buf generate) y proto:check (proto:generate + git diff --exit-code src/gen). Usar npm install para resolver las versiones más recientes; no inventar números de versión.",
-            "files_to_touch": [
-              "package.json",
-              "package-lock.json"
-            ],
-            "context": "El repo no tiene tooling protobuf (finding 02). R2 exige que todo corra vía scripts npm desde un clon limpio sin instalaciones globales. Convención del repo: no ejecutar build/lint/test salvo instrucción explícita del usuario; la instalación de dependencias sí es parte de esta tarea.",
-            "acceptance_criteria": [
-              "@bufbuild/buf y ts-proto figuran en devDependencies con versiones estables resueltas por npm.",
-              "Existen los scripts proto:lint, proto:breaking, proto:generate y proto:check en package.json.",
-              "Ningún script requiere binarios globales (buf y protoc-gen-ts_proto se resuelven desde node_modules)."
-            ],
-            "depends_on": [],
-            "scenario_refs": [
-              "S2"
-            ],
-            "status": "pending",
-            "evidence": null,
-            "verdict": null
-          },
-          {
-            "id": "T1.2",
-            "title": "Configurar buf.yaml v2 y buf.gen.yaml con salida a src/gen",
-            "description": "Crear buf.yaml (version: v2) con modules apuntando a proto/, lint STANDARD y breaking FILE. Crear buf.gen.yaml (version: v2) usando el plugin local ts-proto (protoc-gen-ts_proto desde node_modules) con salida a src/gen y opciones: onlyTypes=true (solo tipos en este sprint, sin stubs de runtime ni dependencias gRPC), esModuleInterop=true, snakeToCamel habilitado (default) para que los campos generados queden en camelCase igual que el JSON actual. Crear el árbol proto/tracking_bills/v1/ vacío (se llena en P2).",
-            "files_to_touch": [
-              "buf.yaml",
-              "buf.gen.yaml",
-              "proto/tracking_bills/v1/"
-            ],
-            "context": "Layout estándar Buf v2 (finding 02): buf.yaml en la raíz con modules: [path: proto]. onlyTypes=true evita acoplar el runtime en Sprint 1 — la adopción en NestJS es Sprint 2 y los stubs de servicio se habilitarán cuando se necesiten. El wire format actual es camelCase (createdAt, hasNextPage), ver finding 04.",
-            "acceptance_criteria": [
-              "buf.yaml es v2, referencia proto/ como módulo y configura lint STANDARD + breaking FILE.",
-              "buf.gen.yaml genera TypeScript con ts-proto local hacia src/gen con onlyTypes=true.",
-              "La estructura proto/tracking_bills/v1/ existe y está lista para recibir los .proto."
-            ],
-            "depends_on": [
-              "T1.1"
-            ],
-            "scenario_refs": [
-              "S2"
-            ],
-            "status": "pending",
-            "evidence": null,
-            "verdict": null
-          }
-        ]
-      },
-      {
-        "id": "P2",
-        "title": "Esquema canónico del contrato",
-        "objective": "Definir en .proto la totalidad del contrato HTTP actual: errores, paginación, health y expenses (mensajes y servicios), con invariantes documentadas.",
-        "status": "pending",
-        "tasks": [
-          {
-            "id": "T2.1",
-            "title": "Protos comunes: error.proto y pagination.proto",
-            "description": "Crear proto/tracking_bills/v1/common/error.proto con enum ErrorCode (ERROR_CODE_UNSPECIFIED = 0 y las variantes que mapean a NOT_FOUND, VALIDATION_ERROR, PERSISTENCE_UNAVAILABLE, INTERNAL_ERROR), message Error { code, message } y message ErrorResponse { Error error } espejo exacto del cuerpo JSON { error: { code, message } }. Crear proto/tracking_bills/v1/common/pagination.proto con message PaginationMeta { int32 page, int32 limit, int32 total, bool has_next_page }. Comentar cada campo con su semántica y el mapeo JSON camelCase.",
-            "files_to_touch": [
-              "proto/tracking_bills/v1/common/error.proto",
-              "proto/tracking_bills/v1/common/pagination.proto"
-            ],
-            "context": "El enum de códigos hoy está duplicado en AppErrorCode (app.exception.ts) y ErrorBodyDto (finding 01). Proto3 exige valor cero UNSPECIFIED (finding 04); el mapeo hacia los cuatro códigos string existentes ocurrirá en la frontera en Sprint 2. Los mensajes de error permanecen en español — el proto define la forma, no los textos.",
-            "acceptance_criteria": [
-              "error.proto define ErrorCode (con valor cero UNSPECIFIED), Error y ErrorResponse espejo del contrato { error: { code, message } }.",
-              "pagination.proto define PaginationMeta con page, limit, total y has_next_page.",
-              "Ambos archivos cumplen lint STANDARD de Buf (naming, paquetes, comentarios)."
-            ],
-            "depends_on": [
-              "T1.2"
-            ],
-            "scenario_refs": [
-              "S1"
-            ],
-            "status": "pending",
-            "evidence": null,
-            "verdict": null
-          },
-          {
-            "id": "T2.2",
-            "title": "Proto de health: mensajes y HealthService",
-            "description": "Crear proto/tracking_bills/v1/health/health.proto con message GetHealthRequest (vacío), message HealthResponse { string status, string timestamp } (status siempre \"ok\", timestamp ISO-8601 documentado en comentario) y service HealthService { rpc GetHealth(GetHealthRequest) returns (HealthResponse) } espejo de GET /health.",
-            "files_to_touch": [
-              "proto/tracking_bills/v1/health/health.proto"
-            ],
-            "context": "Hoy HealthResponseDto vive inline en health.controller.ts (finding 01). El service se define como esquema canónico (R1) aunque el transporte gRPC no se exponga: onlyTypes=true hace que el codegen no produzca stubs todavía.",
-            "acceptance_criteria": [
-              "health.proto define GetHealthRequest, HealthResponse y HealthService.GetHealth.",
-              "Los comentarios documentan status 'ok' y timestamp ISO-8601.",
-              "El archivo cumple lint STANDARD de Buf."
-            ],
-            "depends_on": [
-              "T1.2"
-            ],
-            "scenario_refs": [
-              "S1"
-            ],
-            "status": "pending",
-            "evidence": null,
-            "verdict": null
-          },
-          {
-            "id": "T2.3",
-            "title": "Protos de expenses: mensajes, requests y ExpensesService",
-            "description": "Crear proto/tracking_bills/v1/expenses/expense.proto con message Expense { string id, string date, string amount, string currency, string category, string created_at } y los mensajes de request/response: CreateExpenseRequest { date, amount, currency, category }, GetExpenseRequest { id }, ListExpensesRequest { page, limit, date_from, date_to, category }, ListExpensesResponse { repeated Expense items + campos de paginación espejo de la respuesta actual (items, page, limit, total, hasNextPage) }. Crear proto/tracking_bills/v1/expenses/expenses_service.proto con service ExpensesService { rpc CreateExpense, rpc GetExpense, rpc ListExpenses }. Documentar en comentarios: amount es string decimal positivo (nunca tipo numérico — invariante financiera), date/date_from/date_to son string YYYY-MM-DD, created_at es ISO-8601, category se normaliza (trim/collapse/lowercase) en el dominio.",
-            "files_to_touch": [
-              "proto/tracking_bills/v1/expenses/expense.proto",
-              "proto/tracking_bills/v1/expenses/expenses_service.proto"
-            ],
-            "context": "Espejo exacto del contrato HTTP vigente (AGENTS.md: 'Amounts are always strings in JSON and SQLite. Never use number for money'; R6). Hoy Expense tiene 3+ definiciones TS divergentes (occurredAt vs date, finding 01) — el proto fija 'date' como nombre canónico del contrato público. snake_case en proto (created_at, has_next_page, date_from) genera camelCase en TS/JSON vía snakeToCamel (finding 04).",
-            "acceptance_criteria": [
-              "expense.proto define Expense y todos los mensajes de request/response del contrato REST actual sin omitir campos.",
-              "amount, date, date_from, date_to y created_at son campos string con su formato documentado en comentarios.",
-              "expenses_service.proto define ExpensesService con CreateExpense, GetExpense y ListExpenses.",
-              "Ambos archivos cumplen lint STANDARD de Buf."
-            ],
-            "depends_on": [
-              "T2.1"
-            ],
-            "scenario_refs": [
-              "S1",
-              "S5"
-            ],
-            "status": "pending",
-            "evidence": null,
-            "verdict": null
-          }
-        ]
-      },
-      {
-        "id": "P3",
-        "title": "Codegen, drift gate y paridad de tipos",
-        "objective": "Generar el TypeScript canónico, committearlo, y protegerlo con drift check y aserciones de paridad contra el contrato vigente, sin que el runtime lo importe aún.",
-        "status": "pending",
-        "tasks": [
-          {
-            "id": "T3.1",
-            "title": "Generar src/gen, committearlo e integrarlo al tsconfig",
-            "description": "Ejecutar la generación (npm run proto:generate) y committear el resultado bajo src/gen/. Verificar que tsconfig.json incluya src/gen en la compilación sin errores de tipos. Agregar un comentario/encabezado o README mínimo en src/gen indicando que es código generado y prohibido editar a mano. Confirmar que ningún archivo de runtime (src/**, excepto src/gen) importa desde src/gen en este sprint.",
-            "files_to_touch": [
-              "src/gen/",
-              "tsconfig.json"
-            ],
-            "context": "Decisión del scope (finding 02, R3): código generado committeado para mantener npm install && npm test autocontenido. La adopción por las capas NestJS es Sprint 2 — este sprint debe dejar el runtime intacto (trigger de corte del roadmap). Esta tarea requiere ejecutar el codegen: es parte del alcance aprobado del sprint, no una verificación especulativa.",
-            "acceptance_criteria": [
-              "src/gen contiene el TypeScript generado desde los protos y está committeado.",
-              "La compilación TypeScript incluye src/gen sin errores.",
-              "Ningún módulo de runtime importa src/gen todavía (verificable con grep).",
-              "src/gen declara explícitamente que es código generado (encabezado o README)."
-            ],
-            "depends_on": [
-              "T2.2",
-              "T2.3"
-            ],
-            "scenario_refs": [
-              "S4"
-            ],
-            "status": "pending",
-            "evidence": null,
-            "verdict": null
-          },
-          {
-            "id": "T3.2",
-            "title": "Drift check y aserciones de paridad de contrato",
-            "description": "Dejar operativo el script proto:check (regenerar + git diff --exit-code src/gen) como gate de drift. Crear tests/proto-parity.test.ts con aserciones a nivel de tipos (compile-time) que verifiquen que los tipos generados son estructuralmente compatibles con el contrato vigente: Expense generado ↔ SerializedExpense (id, date, amount, currency, category, createdAt — todos string), ListExpensesResponse ↔ ExpenseListResult (items, page, limit, total, hasNextPage), y que los nombres de campo generados quedaron en camelCase. Usar aserciones de tipos puras (p. ej. helpers Expect/Equal con satisfies) que fallen en compilación si hay drift, sin ejecutar runtime nuevo.",
-            "files_to_touch": [
-              "tests/proto-parity.test.ts",
-              "package.json"
-            ],
-            "context": "R3 (drift check) + R5/R6 (paridad). Las aserciones de tipos hacen que cualquier divergencia proto ↔ contrato rompa la compilación de la suite, sin depender de ejecutar el servidor. La suite de integración existente no se modifica (R5). Convención del repo: no ejecutar la suite salvo instrucción explícita del usuario; el ejecutor validará según el flujo de execute-task.",
-            "acceptance_criteria": [
-              "npm run proto:check falla si src/gen difiere de lo que producen los protos y pasa cuando están sincronizados.",
-              "tests/proto-parity.test.ts contiene aserciones compile-time que ligan Expense/ListExpensesResponse generados con las formas del contrato actual (campos string, camelCase).",
-              "La suite de integración existente permanece sin modificaciones."
-            ],
-            "depends_on": [
-              "T3.1"
-            ],
-            "scenario_refs": [
-              "S3",
-              "S4",
-              "S5"
-            ],
-            "status": "pending",
-            "evidence": null,
-            "verdict": null
-          }
-        ]
-      }
-    ],
-    "emergentTasks": [],
-    "definitionOfDone": [
-      "Todas las tareas tienen evidencia registrada y verdict aprobado.",
-      "buf lint pasa limpio sobre proto/ con reglas STANDARD.",
-      "proto:check (drift) pasa: src/gen committeado coincide exactamente con lo generado desde los protos.",
-      "Ningún módulo de runtime NestJS importa src/gen (la adopción es Sprint 2).",
-      "La suite de pruebas existente permanece sin modificaciones y sin regresiones."
-    ]
+  "ledger": [
+    {
+      "n": 1,
+      "slug": "proto-foundation",
+      "outcome": "shipped",
+      "closedAt": "2026-08-01",
+      "archive": "archive/sprint-001-proto-foundation.md",
+      "snapshot": "archive/sprint-001-proto-foundation.json",
+      "checkpoint": "archive/sprint-001-proto-foundation.checkpoint.json",
+      "checkpointSha256": "8505eb39fa02ed91dee61852156426aacf7d6e086ab20a16f3a1947c3b1d16d0"
+    },
+    {
+      "n": 2,
+      "slug": "adopt-generated-contracts",
+      "outcome": "shipped",
+      "closedAt": "2026-08-01",
+      "archive": "archive/sprint-002-adopt-generated-contracts.md",
+      "snapshot": "archive/sprint-002-adopt-generated-contracts.json",
+      "checkpoint": "archive/sprint-002-adopt-generated-contracts.checkpoint.json",
+      "checkpointSha256": "991f3aef45a0da2f7108ca7759e86d19c898f85ed6c323a36f7143327eca2bcb"
+    }
+  ],
+  "previousSprint": {
+    "n": 2,
+    "slug": "adopt-generated-contracts",
+    "outcome": "shipped",
+    "summary": "Hacer que controllers, services y DTOs de NestJS consuman los tipos generados en src/gen, eliminar las definiciones de contrato duplicadas, y preservar byte-a-byte el contrato HTTP/JSON verificado por la suite de integración existente."
   },
+  "activeSprint": null,
   "debt": [],
   "handoff": {
-    "nextAction": "execute_task",
-    "nextTaskId": "T1.1",
+    "nextAction": "plan_sprint",
+    "nextTaskId": null,
     "blockers": [],
-    "note": "Sprint 1 planned; ready to execute.",
-    "lastUpdated": "2026-07-31"
+    "note": "Sprint 2 (adopt-generated-contracts) closed as shipped. 1 sprint(s) remain.",
+    "lastUpdated": "2026-08-01"
   },
   "author": {
     "name": "Roimer Peraza",

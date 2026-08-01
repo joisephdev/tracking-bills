@@ -1,0 +1,290 @@
+{
+  "n": 2,
+  "slug": "adopt-generated-contracts",
+  "title": "Adopción de tipos generados en las capas NestJS sin romper el contrato",
+  "objective": "Hacer que controllers, services y DTOs de NestJS consuman los tipos generados en src/gen, eliminar las definiciones de contrato duplicadas, y preservar byte-a-byte el contrato HTTP/JSON verificado por la suite de integración existente.",
+  "status": "complete",
+  "phases": [
+    {
+      "id": "P1",
+      "title": "Frontera de errores y mapeo de códigos",
+      "objective": "Conectar el enum ErrorCode generado con el envelope JSON legacy { error: { code, message } } sin cambiar códigos string ni mensajes en español.",
+      "status": "done",
+      "tasks": [
+        {
+          "id": "T1.1",
+          "title": "Mapper ErrorCode generado ↔ códigos string legacy",
+          "description": "Crear un mapper de frontera (p. ej. src/common/exceptions/error-code.mapper.ts) que traduzca ErrorCode generado (ERROR_CODE_NOT_FOUND, etc.) a/desde los strings legacy NOT_FOUND, VALIDATION_ERROR, PERSISTENCE_UNAVAILABLE, INTERNAL_ERROR. ERROR_CODE_UNSPECIFIED nunca se emite. Actualizar AppException / AppExceptionFilter para tipar con el enum generado o el mapper, manteniendo el cuerpo JSON exacto { error: { code, message } } y los status HTTP 404/422/503/500. ErrorResponseDto queda como shell Swagger que implementa o reexporta la forma del ErrorResponse generado.",
+          "files_to_touch": [
+            "src/common/exceptions/error-code.mapper.ts",
+            "src/common/exceptions/app.exception.ts",
+            "src/common/exceptions/app-exception.filter.ts",
+            "src/common/dto/error-response.dto.ts",
+            "tests/errors.test.ts"
+          ],
+          "context": "Carry-forward Sprint 1 (T2.1 notes): el mapeo enum→string legacy es trabajo de Sprint 2. R4/R5: eliminar AppErrorCode duplicado; no cambiar mensajes en español ni forma del envelope. Convención: imports al tope; switch exhaustivo con never en default sobre ErrorCode.",
+          "acceptance_criteria": [
+            "AppErrorCode hand-written queda eliminado; el código usa ErrorCode generado o el mapper.",
+            "Las respuestas de error siguen siendo { error: { code, message } } con los cuatro códigos string legacy (nunca ERROR_CODE_* ni UNSPECIFIED).",
+            "tests/errors.test.ts (o equivalentes) pasan sin cambiar expectativas de contrato."
+          ],
+          "depends_on": [],
+          "scenario_refs": [
+            "S6",
+            "S7"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "Added error-code.mapper.ts with toLegacyErrorCode/fromLegacyErrorCode and exhaustive switches over ErrorCode (UNSPECIFIED/UNRECOGNIZED never emitted). AppException now stores generated ErrorCode and serializes legacy strings via the mapper. AppExceptionFilter uses toLegacyErrorCode for NOT_FOUND/INTERNAL_ERROR paths. AppErrorCode type removed. ErrorResponseDto is a Swagger shell typed with LegacyErrorCode for the wire envelope (proto Error uses numeric enum; HTTP emits bare strings per proto comments).",
+            "validation": [
+              "rg AppErrorCode over src/tests: NO_AppErrorCode",
+              "npx vitest run tests/errors.test.ts: 2/2 passed; expectations unchanged (code NOT_FOUND string)",
+              "npx tsc --noEmit TSC_EXIT=0"
+            ],
+            "files_changed": [
+              "src/common/exceptions/error-code.mapper.ts",
+              "src/common/exceptions/app.exception.ts",
+              "src/common/exceptions/app-exception.filter.ts",
+              "src/common/dto/error-response.dto.ts"
+            ],
+            "by": "maker",
+            "recordedAt": "2026-08-01T11:18:28.228Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "AppErrorCode hand-written queda eliminado; el código usa ErrorCode generado o el mapper.",
+              "Las respuestas de error siguen siendo { error: { code, message } } con los cuatro códigos string legacy (nunca ERROR_CODE_* ni UNSPECIFIED).",
+              "tests/errors.test.ts (o equivalentes) pasan sin cambiar expectativas de contrato."
+            ],
+            "findings": [],
+            "by": "cursor-agent-checker",
+            "reviewedAt": "2026-08-01T11:18:28.350Z"
+          }
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "title": "Adopción en Expenses y Health",
+      "objective": "Sustituir SerializedExpense, DTOs hand-written y HealthResponseDto por tipos generados (o shells implements-checked), con mapper dominio occurredAt ↔ date del contrato.",
+      "status": "done",
+      "tasks": [
+        {
+          "id": "T2.1",
+          "title": "DTOs de expenses como shells sobre tipos generados",
+          "description": "Refactorizar src/expenses/dto/expense.dto.ts para que CreateExpenseDto, ExpenseResponseDto, ExpenseListResponseDto y ListExpensesQueryDto sean clases thin con @ApiProperty que implementen (implements) CreateExpenseRequest, Expense, ListExpensesResponse y ListExpensesRequest generados (ajustando opcionales de query si el generado usa string required — usar Partial/Pick o campos opcionales documentados sin romper el wire). Eliminar campos hand-written que no existan en el proto. Mantener ejemplos Swagger equivalentes.",
+          "files_to_touch": [
+            "src/expenses/dto/expense.dto.ts",
+            "src/gen/tracking_bills/v1/expense.ts"
+          ],
+          "context": "Finding 03 option (a): shells decorated implements-checked; OpenAPI-from-proto es Sprint 3. ListExpensesRequest generado tiene page/limit como number y dateFrom/dateTo/category como string required — en HTTP query llegan como string|undefined; el service ya parsea; el DTO de query puede tipar campos opcionales y seguir siendo estructuralmente compatible en lo que el controller pasa al service.",
+          "acceptance_criteria": [
+            "Los DTOs de expenses no redeclaran campos fuera del contrato proto; usan implements (o alias tipado) sobre tipos de src/gen.",
+            "Decoradores @ApiProperty se conservan para /docs (SSOT OpenAPI sigue en decoradores hasta Sprint 3).",
+            "Compilación TypeScript sin errores en el módulo expenses."
+          ],
+          "depends_on": [],
+          "scenario_refs": [
+            "S6"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "Refactored expense.dto.ts: CreateExpenseDto implements CreateExpenseRequest, ExpenseResponseDto implements Expense, ExpenseListResponseDto implements ListExpensesResponse. ListExpensesQueryDto implements ListExpensesQueryWire (page/limit as optional strings for Express query parsing; dateFrom/dateTo/category typed from ListExpensesRequest). All @ApiProperty decorators retained for /docs. No fields outside the proto contract.",
+            "validation": [
+              "npx tsc --noEmit TSC_EXIT=0",
+              "DTO classes use implements against src/gen types (CreateExpenseRequest, Expense, ListExpensesResponse) or ListExpensesQueryWire derived from ListExpensesRequest"
+            ],
+            "files_changed": [
+              "src/expenses/dto/expense.dto.ts"
+            ],
+            "by": "maker",
+            "recordedAt": "2026-08-01T11:18:51.332Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "Los DTOs de expenses no redeclaran campos fuera del contrato proto; usan implements (o alias tipado) sobre tipos de src/gen.",
+              "Decoradores @ApiProperty se conservan para /docs (SSOT OpenAPI sigue en decoradores hasta Sprint 3).",
+              "Compilación TypeScript sin errores en el módulo expenses."
+            ],
+            "findings": [],
+            "by": "cursor-agent-checker",
+            "reviewedAt": "2026-08-01T11:18:51.446Z"
+          }
+        },
+        {
+          "id": "T2.2",
+          "title": "ExpensesService consume tipos generados y elimina SerializedExpense",
+          "description": "Cambiar ExpensesService para tipar create/findById/list con CreateExpenseRequest, Expense y ListExpensesResponse generados (o los DTO shells). Eliminar la interfaz SerializedExpense y ExpenseListResult. Mantener el mapper dominio: domain Expense.occurredAt ↔ contrato date (serializeExpense / parseExpense). Validación y mensajes en español intactos. Unwrap conceptual: el HTTP sigue devolviendo Expense plano, no CreateExpenseResponse/GetExpenseResponse wrappers (como documentan los protos).",
+          "files_to_touch": [
+            "src/expenses/expenses.service.ts",
+            "src/expenses/domain/expense.ts",
+            "tests/proto-parity.test.ts"
+          ],
+          "context": "Domain Expense puede conservar occurredAt internamente (persistencia SQLite); el contrato público usa date. Actualizar tests/proto-parity.test.ts si deja de importar SerializedExpense — ligar Expense generado al shape público que el service exporta/retorna.",
+          "acceptance_criteria": [
+            "SerializedExpense y ExpenseListResult hand-written quedan eliminados.",
+            "create/findById retornan Expense generado (date, amount string, createdAt camelCase); list retorna ListExpensesResponse generado.",
+            "La lógica de validación y mensajes en español no cambia; montos siguen siendo string."
+          ],
+          "depends_on": [
+            "T2.1"
+          ],
+          "scenario_refs": [
+            "S5",
+            "S6",
+            "S7"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "ExpensesService now returns generated ContractExpense and ListExpensesResponse. Removed SerializedExpense and ExpenseListResult. Domain Expense.occurredAt still maps to contract date via serializeExpense; parseExpense accepts CreateExpenseRequest. Validation messages unchanged (Spanish). HTTP returns flat Expense (no Create/GetExpenseResponse wrappers). Updated proto-parity.test.ts to assert ReturnType<ExpensesService['create'|'list']> against generated types.",
+            "validation": [
+              "rg SerializedExpense|ExpenseListResult over src/tests: NO_legacy_aliases",
+              "npx tsc --noEmit TSC_EXIT=0; tsc -p tsconfig.proto-parity.json PARITY_TSC_EXIT=0",
+              "npx vitest run tests/proto-parity.test.ts: 2/2 passed"
+            ],
+            "files_changed": [
+              "src/expenses/expenses.service.ts",
+              "tests/proto-parity.test.ts"
+            ],
+            "by": "maker",
+            "recordedAt": "2026-08-01T11:19:30.008Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "SerializedExpense y ExpenseListResult hand-written quedan eliminados.",
+              "create/findById retornan Expense generado (date, amount string, createdAt camelCase); list retorna ListExpensesResponse generado.",
+              "La lógica de validación y mensajes en español no cambia; montos siguen siendo string."
+            ],
+            "findings": [],
+            "by": "cursor-agent-checker",
+            "reviewedAt": "2026-08-01T11:19:30.118Z"
+          }
+        },
+        {
+          "id": "T2.3",
+          "title": "Controllers Expenses y Health tipados con contrato generado",
+          "description": "Actualizar ExpensesController para tipar body/query/respuestas con los DTO shells / tipos generados. Actualizar HealthController: reemplazar HealthResponseDto inline por shell que implementa GetHealthResponse generado (status + timestamp). Confirmar con grep que no quedan definiciones de contrato duplicadas relevantes (SerializedExpense, AppErrorCode, HealthResponseDto suelto) fuera de src/gen y shells.",
+          "files_to_touch": [
+            "src/expenses/expenses.controller.ts",
+            "src/health/health.controller.ts",
+            "src/health/dto/health-response.dto.ts"
+          ],
+          "context": "GetHealthResponse (no HealthResponse) por lint RPC_RESPONSE_STANDARD_NAME del Sprint 1. REST sigue expuesto; no hay gRPC híbrido en este sprint (R8 deferred).",
+          "acceptance_criteria": [
+            "HealthController usa GetHealthResponse (vía shell o tipo generado) con status 'ok' y timestamp ISO-8601.",
+            "ExpensesController tipa create/list/findById con los tipos/DTO del contrato generado.",
+            "grep confirma ausencia de SerializedExpense y AppErrorCode en src/ (salvo comentarios históricos si los hubiera)."
+          ],
+          "depends_on": [
+            "T1.1",
+            "T2.2"
+          ],
+          "scenario_refs": [
+            "S6"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "ExpensesController return types are now generated Expense / ListExpensesResponse; request bodies use CreateExpenseDto / ListExpensesQueryDto shells. HealthController returns GetHealthResponse; inline HealthResponseDto removed in favor of src/health/dto/health-response.dto.ts which implements GetHealthResponse with status 'ok' and ISO-8601 timestamp. Grep confirms no SerializedExpense or AppErrorCode in src/.",
+            "validation": [
+              "rg SerializedExpense|AppErrorCode over src: NO_SerializedExpense_AppErrorCode",
+              "HealthResponseDto only as shell implementing GetHealthResponse under src/health/dto/",
+              "npx tsc --noEmit TSC_EXIT=0; vitest tests/health.test.ts 2/2 passed"
+            ],
+            "files_changed": [
+              "src/expenses/expenses.controller.ts",
+              "src/health/health.controller.ts",
+              "src/health/dto/health-response.dto.ts"
+            ],
+            "by": "maker",
+            "recordedAt": "2026-08-01T11:20:18.826Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "HealthController usa GetHealthResponse (vía shell o tipo generado) con status 'ok' y timestamp ISO-8601.",
+              "ExpensesController tipa create/list/findById con los tipos/DTO del contrato generado.",
+              "grep confirma ausencia de SerializedExpense y AppErrorCode en src/ (salvo comentarios históricos si los hubiera)."
+            ],
+            "findings": [],
+            "by": "cursor-agent-checker",
+            "reviewedAt": "2026-08-01T11:20:18.943Z"
+          }
+        }
+      ]
+    },
+    {
+      "id": "P3",
+      "title": "Paridad de contrato y gates",
+      "objective": "Demostrar neutralidad del contrato HTTP con la suite existente y mantener proto:check verde.",
+      "status": "done",
+      "tasks": [
+        {
+          "id": "T3.1",
+          "title": "Suite de integración verde y proto:check",
+          "description": "Ejecutar la suite de integración existente (tests/expenses.test.ts, tests/health.test.ts, tests/errors.test.ts, tests/expense-repository.test.ts) y npm run proto:check. Ajustar solo lo estrictamente necesario en tests si el harness de NestJS lo exige, sin cambiar expectativas de contrato (status codes, cuerpos, mensajes). Actualizar tests/proto-parity.test.ts si los exports del service cambiaron. Documentar en evidencia que R5 se cumple.",
+          "files_to_touch": [
+            "tests/expenses.test.ts",
+            "tests/health.test.ts",
+            "tests/errors.test.ts",
+            "tests/proto-parity.test.ts",
+            "package.json"
+          ],
+          "context": "Trigger de corte del roadmap: adopción probada neutral antes de Sprint 3 (OpenAPI-from-proto). Convención del repo sobre no correr tests sin pedirlo no aplica aquí: esta tarea exige ejecutar la suite como criterio de aceptación del sprint.",
+          "acceptance_criteria": [
+            "npm test pasa con la suite de integración existente sin cambiar expectativas de contrato (códigos, cuerpos camelCase, mensajes en español, montos string).",
+            "npm run proto:check pasa (src/gen sincronizado + typecheck de paridad).",
+            "No quedan imports de tipos de contrato hand-written eliminados; controllers/services usan src/gen o shells."
+          ],
+          "depends_on": [
+            "T2.3"
+          ],
+          "scenario_refs": [
+            "S4",
+            "S5",
+            "S6",
+            "S7"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "Full integration suite green with unchanged contract expectations: 5 files / 22 tests passed (expenses, health, errors, expense-repository, proto-parity). npm run proto:check exits 0 (regenerate + git diff --exit-code src/gen + tsc -p tsconfig.proto-parity.json). Controllers/services/DTOs/exceptions import from src/gen; SerializedExpense, ExpenseListResult and AppErrorCode are gone. R5 contract neutrality demonstrated.",
+            "validation": [
+              "npm test: 5 files, 22 tests passed, TEST_EXIT=0",
+              "npm run proto:check: PROTO_CHECK_EXIT=0",
+              "rg SerializedExpense|ExpenseListResult|AppErrorCode: NO_removed_types; src imports from gen/tracking_bills present in expenses, health, common/exceptions"
+            ],
+            "files_changed": [
+              "src/expenses/expenses.service.ts",
+              "src/expenses/expenses.controller.ts",
+              "src/health/health.controller.ts",
+              "tests/proto-parity.test.ts"
+            ],
+            "by": "maker",
+            "recordedAt": "2026-08-01T11:20:39.169Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "npm test pasa con la suite de integración existente sin cambiar expectativas de contrato (códigos, cuerpos camelCase, mensajes en español, montos string).",
+              "npm run proto:check pasa (src/gen sincronizado + typecheck de paridad).",
+              "No quedan imports de tipos de contrato hand-written eliminados; controllers/services usan src/gen o shells."
+            ],
+            "findings": [],
+            "by": "cursor-agent-checker",
+            "reviewedAt": "2026-08-01T11:20:39.284Z"
+          }
+        }
+      ]
+    }
+  ],
+  "emergentTasks": [],
+  "definitionOfDone": [
+    "Todas las tareas tienen evidencia registrada y verdict aprobado.",
+    "Las capas NestJS consumen tipos generados; SerializedExpense y AppErrorCode eliminados.",
+    "La suite de integración existente pasa sin regresiones de contrato.",
+    "npm run proto:check pasa.",
+    "OpenAPI sigue sirviendo /docs vía decoradores (mover SSOT a proto es Sprint 3)."
+  ]
+}

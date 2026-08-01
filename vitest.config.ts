@@ -10,4 +10,12 @@ export default defineConfig({
       NODE_ENV: 'test',
     },
   },
+  esbuild: {
+    tsconfigRaw: {
+      compilerOptions: {
+        experimentalDecorators: true,
+        emitDecoratorMetadata: true,
+      },
+    },
+  },
 });
