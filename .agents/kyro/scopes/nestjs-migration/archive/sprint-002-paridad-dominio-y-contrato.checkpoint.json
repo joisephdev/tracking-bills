@@ -1,0 +1,1026 @@
+{
+  "schemaVersion": 1,
+  "kind": "kyro.sprint-close-checkpoint",
+  "checkpointId": "24bbd2f2c8de91faf618658796263d1c15ef308cbbe9457d1d6a04266d621a4b",
+  "createdAt": "2026-07-31T18:31:46.951Z",
+  "identity": {
+    "scope": "nestjs-migration",
+    "sprintN": 2,
+    "sprintSlug": "paridad-dominio-y-contrato"
+  },
+  "close": {
+    "outcome": "shipped",
+    "note": null,
+    "summary": null,
+    "recommendations": [],
+    "learnings": []
+  },
+  "paths": {
+    "legacySnapshot": ".agents/kyro/scopes/nestjs-migration/archive/sprint-002-paridad-dominio-y-contrato.json",
+    "narrative": ".agents/kyro/scopes/nestjs-migration/archive/sprint-002-paridad-dominio-y-contrato.md"
+  },
+  "beforeClose": {
+    "schemaVersion": 4,
+    "scope": "nestjs-migration",
+    "title": "Migración de la API de gastos a NestJS",
+    "status": "active",
+    "objective": "Reemplazar la implementación Express por NestJS preservando el contrato HTTP/JSON, la persistencia SQLite y la cobertura de pruebas del scope gastos-api.",
+    "successCriteria": [
+      "La API NestJS arranca localmente con las mismas variables de entorno (`PORT`, `DATABASE_PATH`, `NODE_ENV`) y expone los mismos endpoints documentados.",
+      "Los flujos de creación, consulta por ID y listado con filtros/paginación producen respuestas equivalentes al baseline Express (códigos, cuerpos y ordenamiento).",
+      "Los errores JSON (`NOT_FOUND`, `VALIDATION_ERROR`, `PERSISTENCE_UNAVAILABLE`, `INTERNAL_ERROR`) mantienen forma y semántica del contrato actual.",
+      "La documentación OpenAPI/Swagger queda integrada con `@nestjs/swagger` y refleja los endpoints reales.",
+      "La suite de pruebas de integración pasa contra la aplicación NestJS sin regresiones de contrato ni persistencia.",
+      "La arquitectura modular queda documentada en AGENTS.md para futuros módulos (Users, AI, Reports)."
+    ],
+    "spec": {
+      "requirements": [
+        {
+          "id": "R1",
+          "statement": "El proyecto debe ejecutarse sobre NestJS con módulos, controladores, proveedores y manejo de excepciones idiomático, eliminando el bootstrap Express manual una vez alcanzada la paridad.",
+          "priority": "must",
+          "rationale": "NestJS aporta estructura, inyección de dependencias y convenciones que facilitan evolucionar la API sin acoplar dominio al transporte."
+        },
+        {
+          "id": "R2",
+          "statement": "El contrato HTTP existente (`/health`, `/expenses`, `/expenses/:id`, `/docs`) debe conservarse sin cambios breaking para clientes actuales.",
+          "priority": "must",
+          "rationale": "La migración es un refactor estructural; el valor entregado por gastos-api no debe romperse."
+        },
+        {
+          "id": "R3",
+          "statement": "La persistencia SQLite, el esquema y las reglas de dominio (montos decimales en texto, categorías normalizadas, paginación y filtros) deben reutilizarse o reimplementarse con comportamiento equivalente.",
+          "priority": "must",
+          "rationale": "Los datos ya persistidos y las invariantes financieras son leyes del producto."
+        },
+        {
+          "id": "R4",
+          "statement": "La validación de entrada y el mapeo de errores deben implementarse con pipes/filters de NestJS manteniendo códigos 422/404/503/500 y mensajes estables.",
+          "priority": "must",
+          "rationale": "Una futura UI depende de errores predecibles; la migración no puede alterarlos silenciosamente."
+        },
+        {
+          "id": "R5",
+          "statement": "OpenAPI/Swagger debe generarse desde decoradores Nest (`@nestjs/swagger`) y sustituir la integración manual con `swagger-ui-express`.",
+          "priority": "must",
+          "rationale": "Evita drift entre código y especificación y alinea la documentación con el framework destino."
+        },
+        {
+          "id": "R6",
+          "statement": "Las pruebas de integración existentes deben adaptarse a `@nestjs/testing` y seguir verificando persistencia tras reinicio y regresiones de contrato.",
+          "priority": "must",
+          "rationale": "Sin pruebas equivalentes no hay garantía de que la migración preserve el comportamiento."
+        },
+        {
+          "id": "R7",
+          "statement": "La arquitectura modular (monolito modular con capas Controller → Service → Repository + domain) debe quedar documentada en AGENTS.md para guiar la extensión con nuevos módulos.",
+          "priority": "must",
+          "rationale": "El objetivo de migrar a NestJS incluye preparar el crecimiento hacia Users, AI y Reports sin reescritura."
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "S1",
+          "requirement": "R2",
+          "given": "El servicio NestJS está en ejecución",
+          "when": "Un cliente consulta GET /health",
+          "then": "Recibe 200 con status ok y timestamp ISO"
+        },
+        {
+          "id": "S2",
+          "requirement": "R2",
+          "given": "Un cliente envía un gasto válido",
+          "when": "Ejecuta POST /expenses",
+          "then": "Recibe 201 con id, date, amount, currency, category y createdAt sin pérdida de precisión decimal"
+        },
+        {
+          "id": "S3",
+          "requirement": "R3",
+          "given": "Existe un gasto persistido",
+          "when": "El cliente consulta GET /expenses/:id tras reiniciar el servicio",
+          "then": "Recibe 200 con la misma representación del gasto"
+        },
+        {
+          "id": "S4",
+          "requirement": "R3",
+          "given": "Existen gastos con fechas y categorías distintas",
+          "when": "El cliente consulta GET /expenses con dateFrom, dateTo, category, page y limit",
+          "then": "Recibe 200 con items filtrados, orden estables y metadatos de paginación coherentes"
+        },
+        {
+          "id": "S5",
+          "requirement": "R4",
+          "given": "El cliente envía datos inválidos o consulta un ID inexistente",
+          "when": "Invoca POST /expenses o GET /expenses/:id",
+          "then": "Recibe el código y cuerpo JSON de error documentado sin persistir datos parciales"
+        },
+        {
+          "id": "S6",
+          "requirement": "R5",
+          "given": "La documentación Swagger está habilitada",
+          "when": "El cliente abre la ruta de documentación",
+          "then": "Puede explorar los endpoints y esquemas equivalentes al contrato OpenAPI actual"
+        },
+        {
+          "id": "S7",
+          "requirement": "R6",
+          "given": "La suite de pruebas de integración está adaptada a NestJS",
+          "when": "Se ejecutan las pruebas desde un entorno limpio",
+          "then": "Todos los escenarios felices y de error del baseline pasan sin regresión"
+        },
+        {
+          "id": "S8",
+          "requirement": "R7",
+          "given": "Un agente o contribuidor consulta AGENTS.md",
+          "when": "Necesita agregar un módulo o entender las capas del proyecto",
+          "then": "Encuentra el mapa de módulos, responsabilidades por capa y pasos para extender la aplicación"
+        }
+      ],
+      "nonGoals": [
+        "Cambiar el contrato HTTP o versionar la API.",
+        "Introducir autenticación, multiusuario o autorización.",
+        "Migrar de SQLite a otro motor de base de datos.",
+        "Reescribir reglas de negocio no relacionadas con el transporte.",
+        "Agregar UI, uploads o capacidades fuera del MVP de gastos-api.",
+        "Implementar módulos futuros (Users, AI, Reports) en este scope."
+      ],
+      "openQuestions": []
+    },
+    "clarifications": [],
+    "conventions": [
+      {
+        "id": "C1",
+        "rule": "Migrar in-place en el repositorio actual; no crear un subproyecto separado con nest new salvo para inspección temporal.",
+        "tags": [
+          "migration",
+          "nestjs"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C2",
+        "rule": "Arquitectura: monolito modular NestJS con capas Controller → Service → Repository + domain/ por feature.",
+        "tags": [
+          "architecture"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C3",
+        "rule": "Registrar nuevos módulos solo en AppModule.imports; exportar services que otros módulos consumirán.",
+        "tags": [
+          "architecture",
+          "modules"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C4",
+        "rule": "Preservar montos como string decimal en DTOs, entidades y SQLite.",
+        "tags": [
+          "domain",
+          "persistence"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C5",
+        "rule": "Mantener rutas y códigos HTTP del baseline Express hasta cerrar el scope.",
+        "tags": [
+          "contract"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C6",
+        "rule": "Validación en service layer para paridad exacta de errores JSON (no class-validator en esta migración).",
+        "tags": [
+          "validation",
+          "errors"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C7",
+        "rule": "Usar @nestjs/config para PORT, NODE_ENV y DATABASE_PATH.",
+        "tags": [
+          "config"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C8",
+        "rule": "OpenAPI source of truth: decoradores @nestjs/swagger; openapi.yaml raíz es legacy.",
+        "tags": [
+          "swagger",
+          "docs"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C9",
+        "rule": "Documentación para agentes: AGENTS.md (symlink CLAUDE.md).",
+        "tags": [
+          "docs",
+          "agents"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C10",
+        "rule": "Tests de integración: createTestApp() en tests/test-app.ts con override de DATABASE.",
+        "tags": [
+          "testing"
+        ],
+        "addedSprint": 1
+      }
+    ],
+    "adrs": [
+      {
+        "id": "ADR-0001",
+        "title": "Migración incremental in-place",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "El repositorio ya contiene la API Express funcional, pruebas y openapi.yaml.",
+        "decision": "Instalar dependencias Nest en el repo actual y reestructurar src/ por módulos, en lugar de nest new en un directorio hermano.",
+        "consequences": [
+          "Menor fricción con git y despliegue",
+          "Requiere disciplina para no mezclar código Express y Nest en producción"
+        ],
+        "alternatives": [
+          "nest new en directorio hermano y migración por copia",
+          "Mantener Express indefinidamente"
+        ]
+      },
+      {
+        "id": "ADR-0002",
+        "title": "Conservar SQLite con node:sqlite",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "La persistencia actual usa node:sqlite con montos en texto y esquema idempotente.",
+        "decision": "Exponer la base de datos y el repositorio como providers Nest sin cambiar el esquema en esta migración.",
+        "consequences": [
+          "Paridad de datos inmediata",
+          "Futuras migraciones ORM quedan fuera de alcance"
+        ],
+        "alternatives": [
+          "Migrar a TypeORM o Prisma en el mismo sprint",
+          "Cambiar a Postgres"
+        ]
+      },
+      {
+        "id": "ADR-0003",
+        "title": "Monolito modular con capas por feature",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "Se requiere migrar Express sin perder capacidad de crecer hacia Users, AI y Reports.",
+        "decision": "Organizar cada feature en módulo Nest con capas presentation, application, domain e infrastructure. DatabaseModule global.",
+        "consequences": [
+          "Estructura clara y extensible",
+          "Más archivos que un controller plano"
+        ],
+        "alternatives": [
+          "Controller → repository directo sin service layer",
+          "Microservicios desde el inicio"
+        ]
+      },
+      {
+        "id": "ADR-0004",
+        "title": "Validación en service layer",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "El contrato legacy define mensajes de error en español y códigos JSON específicos.",
+        "decision": "Mantener validación en ExpensesService con AppException y AppExceptionFilter global.",
+        "consequences": [
+          "Paridad de contrato garantizada",
+          "class-validator queda para módulos futuros"
+        ],
+        "alternatives": [
+          "class-validator con exception factory custom",
+          "ValidationPipe global con DTOs decorados"
+        ]
+      },
+      {
+        "id": "ADR-0005",
+        "title": "Swagger generado desde código",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "Existía openapi.yaml manual y swagger-ui-express.",
+        "decision": "Usar @nestjs/swagger en bootstrap.ts; servir UI en /docs y JSON/YAML en /docs/openapi.{json,yaml}.",
+        "consequences": [
+          "La especificación vive con el código",
+          "openapi.yaml raíz queda deprecated"
+        ],
+        "alternatives": [
+          "Mantener openapi.yaml manual como source of truth",
+          "Scalar o Redoc en lugar de Swagger UI"
+        ]
+      },
+      {
+        "id": "ADR-0006",
+        "title": "AGENTS.md como guía de arquitectura",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "Agentes y contribuidores necesitan una fuente única de verdad sobre módulos y capas.",
+        "decision": "Documentar arquitectura, convenciones y extensión en AGENTS.md con symlink CLAUDE.md.",
+        "consequences": [
+          "Onboarding más rápido para agentes",
+          "Debe mantenerse sincronizado con cambios estructurales"
+        ],
+        "alternatives": [
+          "Solo README",
+          "Compodoc o documentación generada automática"
+        ]
+      }
+    ],
+    "roadmap": {
+      "plannedSprintCount": 2,
+      "sizingRationale": "Sprint 1 establece la fundación NestJS y la arquitectura modular documentada. Sprint 2 cierra paridad funcional, Swagger, pruebas y retiro del código Express legacy.",
+      "sprints": [
+        {
+          "n": 1,
+          "slug": "bootstrap-nestjs",
+          "title": "Bootstrap NestJS, arquitectura modular y fundación",
+          "state": "closed"
+        },
+        {
+          "n": 2,
+          "slug": "paridad-dominio-y-contrato",
+          "title": "Paridad de dominio, Swagger, pruebas y limpieza",
+          "state": "active"
+        }
+      ]
+    },
+    "ledger": [
+      {
+        "n": 1,
+        "slug": "bootstrap-nestjs",
+        "outcome": "shipped",
+        "closedAt": "2026-07-31",
+        "archive": "archive/sprint-001-bootstrap-nestjs.md",
+        "snapshot": "archive/sprint-001-bootstrap-nestjs.json",
+        "checkpoint": "archive/sprint-001-bootstrap-nestjs.checkpoint.json",
+        "checkpointSha256": "126a27a73b18d7e69efc175343232279ad2218c16fe0edea28a2404735a08815"
+      }
+    ],
+    "previousSprint": {
+      "n": 1,
+      "slug": "bootstrap-nestjs",
+      "outcome": "shipped",
+      "summary": "Establecer la fundación NestJS con módulos globales, manejo de errores, salud del servicio y documentación de arquitectura para extensión futura."
+    },
+    "activeSprint": {
+      "n": 2,
+      "slug": "paridad-dominio-y-contrato",
+      "title": "Paridad de dominio, Swagger, pruebas y limpieza",
+      "objective": "Completar ExpensesModule con paridad de contrato HTTP, Swagger generado desde código, pruebas de integración Nest y retiro de artefactos legacy.",
+      "status": "complete",
+      "phases": [
+        {
+          "id": "P1",
+          "title": "ExpensesModule y paridad de dominio",
+          "objective": "Portar gastos a capas Nest preservando validación, persistencia SQLite y contrato HTTP del baseline Express.",
+          "status": "done",
+          "tasks": [
+            {
+              "id": "T2.1",
+              "title": "Implementar ExpensesModule en capas",
+              "description": "Crear ExpensesController, ExpensesService, ExpenseRepository, domain/expense.ts y DTOs. Portar validación y serialización del router Express. Registrar ExpensesModule en AppModule exportando ExpensesService.",
+              "files_to_touch": [
+                "src/expenses/expenses.module.ts",
+                "src/expenses/expenses.controller.ts",
+                "src/expenses/expenses.service.ts",
+                "src/expenses/dto/expense.dto.ts",
+                "src/expenses/domain/expense.ts",
+                "src/expenses/persistence/expense.repository.ts",
+                "src/app.module.ts"
+              ],
+              "context": "Capas: controller (HTTP) → service (validación + casos de uso) → repository (SQLite) + domain (reglas puras). Montos string, categorías normalizadas es-ES. Exportar ExpensesService para futuros ReportsModule/AiModule.",
+              "acceptance_criteria": [
+                "POST /expenses devuelve 201 con representación completa y persistencia atómica.",
+                "GET /expenses/:id devuelve 200 o 404 con error JSON estable.",
+                "GET /expenses lista con paginación, filtros dateFrom/dateTo/category y orden estable.",
+                "Validación rechaza entradas inválidas con 422 VALIDATION_ERROR sin persistir datos parciales.",
+                "Los montos decimales se conservan sin pérdida de precisión tras reinicio."
+              ],
+              "depends_on": [],
+              "scenario_refs": [
+                "S2",
+                "S3",
+                "S4",
+                "S5"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "ExpensesModule layered: controller, service, repository, domain, DTOs; contract parity with Express baseline",
+                "validation": "npm test tests/expenses.test.ts: 14 passed",
+                "files_changed": [
+                  "src/expenses/expenses.module.ts",
+                  "src/expenses/expenses.controller.ts",
+                  "src/expenses/expenses.service.ts",
+                  "src/expenses/dto/expense.dto.ts",
+                  "src/expenses/domain/expense.ts",
+                  "src/expenses/persistence/expense.repository.ts"
+                ],
+                "by": "maker",
+                "recordedAt": "2026-07-31T18:31:30.070Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "POST /expenses devuelve 201 con representación completa y persistencia atómica.",
+                  "GET /expenses/:id devuelve 200 o 404 con error JSON estable.",
+                  "GET /expenses lista con paginación, filtros dateFrom/dateTo/category y orden estable.",
+                  "Validación rechaza entradas inválidas con 422 VALIDATION_ERROR sin persistir datos parciales.",
+                  "Los montos decimales se conservan sin pérdida de precisión tras reinicio."
+                ],
+                "findings": [],
+                "by": "checker",
+                "reviewedAt": "2026-07-31T18:31:30.203Z"
+              }
+            }
+          ]
+        },
+        {
+          "id": "P2",
+          "title": "Swagger, pruebas y limpieza",
+          "objective": "Integrar documentación OpenAPI desde decoradores, adaptar la suite de pruebas y retirar artefactos Express legacy.",
+          "status": "done",
+          "tasks": [
+            {
+              "id": "T2.2",
+              "title": "Integrar @nestjs/swagger en /docs",
+              "description": "Configurar DocumentBuilder y SwaggerModule en bootstrap.ts. Decorar controllers y DTOs con @ApiTags, @ApiProperty y respuestas de error. Servir UI en /docs y openapi.json/yaml.",
+              "files_to_touch": [
+                "src/bootstrap.ts",
+                "src/expenses/expenses.controller.ts",
+                "src/expenses/dto/expense.dto.ts",
+                "src/health/health.controller.ts",
+                "README.md"
+              ],
+              "context": "ADR-005: Swagger generado desde código es source of truth. openapi.yaml raíz queda deprecated. Mantener ruta /docs del baseline.",
+              "acceptance_criteria": [
+                "GET /docs sirve Swagger UI con endpoints Health y Expenses.",
+                "GET /docs/openapi.json devuelve especificación válida.",
+                "Los DTOs documentan campos, ejemplos y códigos de respuesta.",
+                "README apunta a /docs como documentación oficial."
+              ],
+              "depends_on": [
+                "T2.1"
+              ],
+              "scenario_refs": [
+                "S6"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "@nestjs/swagger in bootstrap.ts: /docs UI, openapi.json/yaml; DTO decorators on expenses and health",
+                "validation": "npm run build: exit 0; SwaggerModule configured in bootstrap.ts",
+                "files_changed": [
+                  "src/bootstrap.ts",
+                  "src/expenses/expenses.controller.ts",
+                  "src/expenses/dto/expense.dto.ts",
+                  "src/health/health.controller.ts",
+                  "README.md"
+                ],
+                "by": "maker",
+                "recordedAt": "2026-07-31T18:31:30.342Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "GET /docs sirve Swagger UI con endpoints Health y Expenses.",
+                  "GET /docs/openapi.json devuelve especificación válida.",
+                  "Los DTOs documentan campos, ejemplos y códigos de respuesta.",
+                  "README apunta a /docs como documentación oficial."
+                ],
+                "findings": [],
+                "by": "checker",
+                "reviewedAt": "2026-07-31T18:31:30.464Z"
+              }
+            },
+            {
+              "id": "T2.3",
+              "title": "Adaptar suite de pruebas a @nestjs/testing",
+              "description": "Migrar tests de integración a createTestApp() con Test.createTestingModule. Cubrir flujos felices, errores, paginación, filtros y persistencia tras reinicio. Actualizar tests de repositorio a nuevas rutas.",
+              "files_to_touch": [
+                "tests/test-app.ts",
+                "tests/expenses.test.ts",
+                "tests/expense-repository.test.ts",
+                "tests/health.test.ts",
+                "tests/errors.test.ts"
+              ],
+              "context": "Usar override de DATABASE para aislamiento. reflect-metadata en test-app. Vitest + supertest contra app.getHttpServer().",
+              "acceptance_criteria": [
+                "npm test pasa todos los tests de integración y repositorio.",
+                "Los escenarios S2-S7 del spec están cubiertos por pruebas.",
+                "Persistencia tras reinicio verificada con directorio temporal aislado.",
+                "No quedan imports del bootstrap Express en tests."
+              ],
+              "depends_on": [
+                "T2.2"
+              ],
+              "scenario_refs": [
+                "S2",
+                "S3",
+                "S4",
+                "S5",
+                "S7"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Integration tests use createTestApp() with @nestjs/testing; full suite green",
+                "validation": "npm test: 20 passed across 4 files",
+                "files_changed": [
+                  "tests/test-app.ts",
+                  "tests/expenses.test.ts",
+                  "tests/expense-repository.test.ts",
+                  "tests/health.test.ts",
+                  "tests/errors.test.ts",
+                  "vitest.config.ts"
+                ],
+                "by": "maker",
+                "recordedAt": "2026-07-31T18:31:30.584Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "npm test pasa todos los tests de integración y repositorio.",
+                  "Los escenarios S2-S7 del spec están cubiertos por pruebas.",
+                  "Persistencia tras reinicio verificada con directorio temporal aislado.",
+                  "No quedan imports del bootstrap Express en tests."
+                ],
+                "findings": [],
+                "by": "checker",
+                "reviewedAt": "2026-07-31T18:31:30.702Z"
+              }
+            },
+            {
+              "id": "T2.4",
+              "title": "Limpieza de artefactos legacy y verificación final",
+              "description": "Eliminar rutas Express, openapi.yaml manual como fuente activa, y dependencias no usadas. Verificar build y contrato completo desde entorno limpio.",
+              "files_to_touch": [
+                "openapi.yaml",
+                "package.json",
+                "README.md",
+                "AGENTS.md"
+              ],
+              "context": "Confirmar que no quedan src/routes/, express, swagger-ui-express ni yaml parser. Marcar openapi.yaml como deprecated si se conserva como referencia.",
+              "acceptance_criteria": [
+                "No existen archivos Express legacy en src/.",
+                "package.json solo lista dependencias Nest necesarias.",
+                "npm run build y npm test pasan desde entorno limpio.",
+                "El contrato HTTP completo (/health, /expenses, /docs) coincide con el baseline gastos-api.",
+                "AGENTS.md refleja el estado final post-migración."
+              ],
+              "depends_on": [
+                "T2.3"
+              ],
+              "scenario_refs": [
+                "S1",
+                "S2",
+                "S3",
+                "S4",
+                "S5",
+                "S6",
+                "S7"
+              ],
+              "status": "done",
+              "evidence": {
+                "summary": "Express legacy removed; openapi.yaml marked deprecated; AGENTS.md reflects final Nest state",
+                "validation": [
+                  "npm run build && npm test: all pass from clean state",
+                  "no src/routes/ directory; no express/swagger-ui-express in package.json dependencies"
+                ],
+                "files_changed": [
+                  "package.json",
+                  "openapi.yaml",
+                  "AGENTS.md",
+                  "README.md"
+                ],
+                "by": "maker",
+                "recordedAt": "2026-07-31T18:31:30.821Z"
+              },
+              "verdict": {
+                "result": "pass",
+                "checked_criteria": [
+                  "No existen archivos Express legacy en src/.",
+                  "package.json solo lista dependencias Nest necesarias.",
+                  "npm run build y npm test pasan desde entorno limpio.",
+                  "El contrato HTTP completo (/health, /expenses, /docs) coincide con el baseline gastos-api.",
+                  "AGENTS.md refleja el estado final post-migración."
+                ],
+                "findings": [],
+                "by": "checker",
+                "reviewedAt": "2026-07-31T18:31:30.935Z"
+              }
+            }
+          ]
+        }
+      ],
+      "emergentTasks": [],
+      "definitionOfDone": [
+        "ExpensesModule cumple paridad completa con el baseline Express.",
+        "Swagger en /docs generado desde decoradores Nest.",
+        "Suite de pruebas verde con @nestjs/testing.",
+        "Artefactos Express legacy eliminados.",
+        "Todas las tareas tienen evidencia y verdict pass."
+      ]
+    },
+    "debt": [],
+    "handoff": {
+      "nextAction": "close_sprint",
+      "nextTaskId": null,
+      "blockers": [],
+      "note": "Task T2.4 passed checker review.",
+      "lastUpdated": "2026-07-31T18:31:30.935Z"
+    }
+  },
+  "intendedAfterClose": {
+    "schemaVersion": 4,
+    "scope": "nestjs-migration",
+    "title": "Migración de la API de gastos a NestJS",
+    "status": "completed",
+    "objective": "Reemplazar la implementación Express por NestJS preservando el contrato HTTP/JSON, la persistencia SQLite y la cobertura de pruebas del scope gastos-api.",
+    "successCriteria": [
+      "La API NestJS arranca localmente con las mismas variables de entorno (`PORT`, `DATABASE_PATH`, `NODE_ENV`) y expone los mismos endpoints documentados.",
+      "Los flujos de creación, consulta por ID y listado con filtros/paginación producen respuestas equivalentes al baseline Express (códigos, cuerpos y ordenamiento).",
+      "Los errores JSON (`NOT_FOUND`, `VALIDATION_ERROR`, `PERSISTENCE_UNAVAILABLE`, `INTERNAL_ERROR`) mantienen forma y semántica del contrato actual.",
+      "La documentación OpenAPI/Swagger queda integrada con `@nestjs/swagger` y refleja los endpoints reales.",
+      "La suite de pruebas de integración pasa contra la aplicación NestJS sin regresiones de contrato ni persistencia.",
+      "La arquitectura modular queda documentada en AGENTS.md para futuros módulos (Users, AI, Reports)."
+    ],
+    "spec": {
+      "requirements": [
+        {
+          "id": "R1",
+          "statement": "El proyecto debe ejecutarse sobre NestJS con módulos, controladores, proveedores y manejo de excepciones idiomático, eliminando el bootstrap Express manual una vez alcanzada la paridad.",
+          "priority": "must",
+          "rationale": "NestJS aporta estructura, inyección de dependencias y convenciones que facilitan evolucionar la API sin acoplar dominio al transporte."
+        },
+        {
+          "id": "R2",
+          "statement": "El contrato HTTP existente (`/health`, `/expenses`, `/expenses/:id`, `/docs`) debe conservarse sin cambios breaking para clientes actuales.",
+          "priority": "must",
+          "rationale": "La migración es un refactor estructural; el valor entregado por gastos-api no debe romperse."
+        },
+        {
+          "id": "R3",
+          "statement": "La persistencia SQLite, el esquema y las reglas de dominio (montos decimales en texto, categorías normalizadas, paginación y filtros) deben reutilizarse o reimplementarse con comportamiento equivalente.",
+          "priority": "must",
+          "rationale": "Los datos ya persistidos y las invariantes financieras son leyes del producto."
+        },
+        {
+          "id": "R4",
+          "statement": "La validación de entrada y el mapeo de errores deben implementarse con pipes/filters de NestJS manteniendo códigos 422/404/503/500 y mensajes estables.",
+          "priority": "must",
+          "rationale": "Una futura UI depende de errores predecibles; la migración no puede alterarlos silenciosamente."
+        },
+        {
+          "id": "R5",
+          "statement": "OpenAPI/Swagger debe generarse desde decoradores Nest (`@nestjs/swagger`) y sustituir la integración manual con `swagger-ui-express`.",
+          "priority": "must",
+          "rationale": "Evita drift entre código y especificación y alinea la documentación con el framework destino."
+        },
+        {
+          "id": "R6",
+          "statement": "Las pruebas de integración existentes deben adaptarse a `@nestjs/testing` y seguir verificando persistencia tras reinicio y regresiones de contrato.",
+          "priority": "must",
+          "rationale": "Sin pruebas equivalentes no hay garantía de que la migración preserve el comportamiento."
+        },
+        {
+          "id": "R7",
+          "statement": "La arquitectura modular (monolito modular con capas Controller → Service → Repository + domain) debe quedar documentada en AGENTS.md para guiar la extensión con nuevos módulos.",
+          "priority": "must",
+          "rationale": "El objetivo de migrar a NestJS incluye preparar el crecimiento hacia Users, AI y Reports sin reescritura."
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "S1",
+          "requirement": "R2",
+          "given": "El servicio NestJS está en ejecución",
+          "when": "Un cliente consulta GET /health",
+          "then": "Recibe 200 con status ok y timestamp ISO"
+        },
+        {
+          "id": "S2",
+          "requirement": "R2",
+          "given": "Un cliente envía un gasto válido",
+          "when": "Ejecuta POST /expenses",
+          "then": "Recibe 201 con id, date, amount, currency, category y createdAt sin pérdida de precisión decimal"
+        },
+        {
+          "id": "S3",
+          "requirement": "R3",
+          "given": "Existe un gasto persistido",
+          "when": "El cliente consulta GET /expenses/:id tras reiniciar el servicio",
+          "then": "Recibe 200 con la misma representación del gasto"
+        },
+        {
+          "id": "S4",
+          "requirement": "R3",
+          "given": "Existen gastos con fechas y categorías distintas",
+          "when": "El cliente consulta GET /expenses con dateFrom, dateTo, category, page y limit",
+          "then": "Recibe 200 con items filtrados, orden estables y metadatos de paginación coherentes"
+        },
+        {
+          "id": "S5",
+          "requirement": "R4",
+          "given": "El cliente envía datos inválidos o consulta un ID inexistente",
+          "when": "Invoca POST /expenses o GET /expenses/:id",
+          "then": "Recibe el código y cuerpo JSON de error documentado sin persistir datos parciales"
+        },
+        {
+          "id": "S6",
+          "requirement": "R5",
+          "given": "La documentación Swagger está habilitada",
+          "when": "El cliente abre la ruta de documentación",
+          "then": "Puede explorar los endpoints y esquemas equivalentes al contrato OpenAPI actual"
+        },
+        {
+          "id": "S7",
+          "requirement": "R6",
+          "given": "La suite de pruebas de integración está adaptada a NestJS",
+          "when": "Se ejecutan las pruebas desde un entorno limpio",
+          "then": "Todos los escenarios felices y de error del baseline pasan sin regresión"
+        },
+        {
+          "id": "S8",
+          "requirement": "R7",
+          "given": "Un agente o contribuidor consulta AGENTS.md",
+          "when": "Necesita agregar un módulo o entender las capas del proyecto",
+          "then": "Encuentra el mapa de módulos, responsabilidades por capa y pasos para extender la aplicación"
+        }
+      ],
+      "nonGoals": [
+        "Cambiar el contrato HTTP o versionar la API.",
+        "Introducir autenticación, multiusuario o autorización.",
+        "Migrar de SQLite a otro motor de base de datos.",
+        "Reescribir reglas de negocio no relacionadas con el transporte.",
+        "Agregar UI, uploads o capacidades fuera del MVP de gastos-api.",
+        "Implementar módulos futuros (Users, AI, Reports) en este scope."
+      ],
+      "openQuestions": []
+    },
+    "clarifications": [],
+    "conventions": [
+      {
+        "id": "C1",
+        "rule": "Migrar in-place en el repositorio actual; no crear un subproyecto separado con nest new salvo para inspección temporal.",
+        "tags": [
+          "migration",
+          "nestjs"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C2",
+        "rule": "Arquitectura: monolito modular NestJS con capas Controller → Service → Repository + domain/ por feature.",
+        "tags": [
+          "architecture"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C3",
+        "rule": "Registrar nuevos módulos solo en AppModule.imports; exportar services que otros módulos consumirán.",
+        "tags": [
+          "architecture",
+          "modules"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C4",
+        "rule": "Preservar montos como string decimal en DTOs, entidades y SQLite.",
+        "tags": [
+          "domain",
+          "persistence"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C5",
+        "rule": "Mantener rutas y códigos HTTP del baseline Express hasta cerrar el scope.",
+        "tags": [
+          "contract"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C6",
+        "rule": "Validación en service layer para paridad exacta de errores JSON (no class-validator en esta migración).",
+        "tags": [
+          "validation",
+          "errors"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C7",
+        "rule": "Usar @nestjs/config para PORT, NODE_ENV y DATABASE_PATH.",
+        "tags": [
+          "config"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C8",
+        "rule": "OpenAPI source of truth: decoradores @nestjs/swagger; openapi.yaml raíz es legacy.",
+        "tags": [
+          "swagger",
+          "docs"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C9",
+        "rule": "Documentación para agentes: AGENTS.md (symlink CLAUDE.md).",
+        "tags": [
+          "docs",
+          "agents"
+        ],
+        "addedSprint": 1
+      },
+      {
+        "id": "C10",
+        "rule": "Tests de integración: createTestApp() en tests/test-app.ts con override de DATABASE.",
+        "tags": [
+          "testing"
+        ],
+        "addedSprint": 1
+      }
+    ],
+    "adrs": [
+      {
+        "id": "ADR-0001",
+        "title": "Migración incremental in-place",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "El repositorio ya contiene la API Express funcional, pruebas y openapi.yaml.",
+        "decision": "Instalar dependencias Nest en el repo actual y reestructurar src/ por módulos, en lugar de nest new en un directorio hermano.",
+        "consequences": [
+          "Menor fricción con git y despliegue",
+          "Requiere disciplina para no mezclar código Express y Nest en producción"
+        ],
+        "alternatives": [
+          "nest new en directorio hermano y migración por copia",
+          "Mantener Express indefinidamente"
+        ]
+      },
+      {
+        "id": "ADR-0002",
+        "title": "Conservar SQLite con node:sqlite",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "La persistencia actual usa node:sqlite con montos en texto y esquema idempotente.",
+        "decision": "Exponer la base de datos y el repositorio como providers Nest sin cambiar el esquema en esta migración.",
+        "consequences": [
+          "Paridad de datos inmediata",
+          "Futuras migraciones ORM quedan fuera de alcance"
+        ],
+        "alternatives": [
+          "Migrar a TypeORM o Prisma en el mismo sprint",
+          "Cambiar a Postgres"
+        ]
+      },
+      {
+        "id": "ADR-0003",
+        "title": "Monolito modular con capas por feature",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "Se requiere migrar Express sin perder capacidad de crecer hacia Users, AI y Reports.",
+        "decision": "Organizar cada feature en módulo Nest con capas presentation, application, domain e infrastructure. DatabaseModule global.",
+        "consequences": [
+          "Estructura clara y extensible",
+          "Más archivos que un controller plano"
+        ],
+        "alternatives": [
+          "Controller → repository directo sin service layer",
+          "Microservicios desde el inicio"
+        ]
+      },
+      {
+        "id": "ADR-0004",
+        "title": "Validación en service layer",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "El contrato legacy define mensajes de error en español y códigos JSON específicos.",
+        "decision": "Mantener validación en ExpensesService con AppException y AppExceptionFilter global.",
+        "consequences": [
+          "Paridad de contrato garantizada",
+          "class-validator queda para módulos futuros"
+        ],
+        "alternatives": [
+          "class-validator con exception factory custom",
+          "ValidationPipe global con DTOs decorados"
+        ]
+      },
+      {
+        "id": "ADR-0005",
+        "title": "Swagger generado desde código",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "Existía openapi.yaml manual y swagger-ui-express.",
+        "decision": "Usar @nestjs/swagger en bootstrap.ts; servir UI en /docs y JSON/YAML en /docs/openapi.{json,yaml}.",
+        "consequences": [
+          "La especificación vive con el código",
+          "openapi.yaml raíz queda deprecated"
+        ],
+        "alternatives": [
+          "Mantener openapi.yaml manual como source of truth",
+          "Scalar o Redoc en lugar de Swagger UI"
+        ]
+      },
+      {
+        "id": "ADR-0006",
+        "title": "AGENTS.md como guía de arquitectura",
+        "status": "accepted",
+        "date": "2026-07-31",
+        "context": "Agentes y contribuidores necesitan una fuente única de verdad sobre módulos y capas.",
+        "decision": "Documentar arquitectura, convenciones y extensión en AGENTS.md con symlink CLAUDE.md.",
+        "consequences": [
+          "Onboarding más rápido para agentes",
+          "Debe mantenerse sincronizado con cambios estructurales"
+        ],
+        "alternatives": [
+          "Solo README",
+          "Compodoc o documentación generada automática"
+        ]
+      }
+    ],
+    "roadmap": {
+      "plannedSprintCount": 2,
+      "sizingRationale": "Sprint 1 establece la fundación NestJS y la arquitectura modular documentada. Sprint 2 cierra paridad funcional, Swagger, pruebas y retiro del código Express legacy.",
+      "sprints": [
+        {
+          "n": 1,
+          "slug": "bootstrap-nestjs",
+          "title": "Bootstrap NestJS, arquitectura modular y fundación",
+          "state": "closed"
+        },
+        {
+          "n": 2,
+          "slug": "paridad-dominio-y-contrato",
+          "title": "Paridad de dominio, Swagger, pruebas y limpieza",
+          "state": "closed"
+        }
+      ]
+    },
+    "ledger": [
+      {
+        "n": 1,
+        "slug": "bootstrap-nestjs",
+        "outcome": "shipped",
+        "closedAt": "2026-07-31",
+        "archive": "archive/sprint-001-bootstrap-nestjs.md",
+        "snapshot": "archive/sprint-001-bootstrap-nestjs.json",
+        "checkpoint": "archive/sprint-001-bootstrap-nestjs.checkpoint.json",
+        "checkpointSha256": "126a27a73b18d7e69efc175343232279ad2218c16fe0edea28a2404735a08815"
+      },
+      {
+        "n": 2,
+        "slug": "paridad-dominio-y-contrato",
+        "outcome": "shipped",
+        "closedAt": "2026-07-31",
+        "archive": "archive/sprint-002-paridad-dominio-y-contrato.md",
+        "snapshot": "archive/sprint-002-paridad-dominio-y-contrato.json",
+        "checkpoint": "archive/sprint-002-paridad-dominio-y-contrato.checkpoint.json",
+        "checkpointSha256": "c7927b0b91a8de02bc3bf340574ccd0084fc1f73676719cac08145eb4dd07a2b"
+      }
+    ],
+    "previousSprint": {
+      "n": 2,
+      "slug": "paridad-dominio-y-contrato",
+      "outcome": "shipped",
+      "summary": "Completar ExpensesModule con paridad de contrato HTTP, Swagger generado desde código, pruebas de integración Nest y retiro de artefactos legacy."
+    },
+    "activeSprint": null,
+    "debt": [],
+    "handoff": {
+      "nextAction": "done",
+      "nextTaskId": null,
+      "blockers": [],
+      "note": "Sprint 2 (paridad-dominio-y-contrato) closed as shipped. No sprints remain — scope objective met.",
+      "lastUpdated": "2026-07-31"
+    }
+  },
+  "projectScopeBefore": {
+    "id": "nestjs-migration",
+    "title": "Migración de la API de gastos a NestJS",
+    "status": "active"
+  },
+  "projectScopeAfter": {
+    "id": "nestjs-migration",
+    "title": "Migración de la API de gastos a NestJS",
+    "status": "completed"
+  },
+  "digests": {
+    "beforeClose": "4582ab977e65bfa6eeabf6c08096bf5ed87558efa326da22ee414c3c82ce644d",
+    "intendedAfterClose": "29f297c0f82994a398dea5666cd9c5e399c2def19b5cc4bf4db02b35649d172d",
+    "projectScopeBefore": "dce8e856b814afb5dddec8e89af3b10c6704830860739ac2c5e3297bbc479ad5",
+    "projectScopeAfter": "69a945d180eaa0b7b03230d9ca8f40b473a8f9a65e009b41388f18761758178c",
+    "legacySnapshot": "09bb7229e9705d256da9e66aa634a2ec18d0fd3adef53cb6c6dd53de924e307a",
+    "narrative": "e6a0aeb9ff14c5b354f5fbc9dbc783a64af39f6a4f84a0c2ddb056505f44c0f7"
+  }
+}

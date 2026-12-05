@@ -1,0 +1,257 @@
+{
+  "n": 2,
+  "slug": "paridad-dominio-y-contrato",
+  "title": "Paridad de dominio, Swagger, pruebas y limpieza",
+  "objective": "Completar ExpensesModule con paridad de contrato HTTP, Swagger generado desde código, pruebas de integración Nest y retiro de artefactos legacy.",
+  "status": "complete",
+  "phases": [
+    {
+      "id": "P1",
+      "title": "ExpensesModule y paridad de dominio",
+      "objective": "Portar gastos a capas Nest preservando validación, persistencia SQLite y contrato HTTP del baseline Express.",
+      "status": "done",
+      "tasks": [
+        {
+          "id": "T2.1",
+          "title": "Implementar ExpensesModule en capas",
+          "description": "Crear ExpensesController, ExpensesService, ExpenseRepository, domain/expense.ts y DTOs. Portar validación y serialización del router Express. Registrar ExpensesModule en AppModule exportando ExpensesService.",
+          "files_to_touch": [
+            "src/expenses/expenses.module.ts",
+            "src/expenses/expenses.controller.ts",
+            "src/expenses/expenses.service.ts",
+            "src/expenses/dto/expense.dto.ts",
+            "src/expenses/domain/expense.ts",
+            "src/expenses/persistence/expense.repository.ts",
+            "src/app.module.ts"
+          ],
+          "context": "Capas: controller (HTTP) → service (validación + casos de uso) → repository (SQLite) + domain (reglas puras). Montos string, categorías normalizadas es-ES. Exportar ExpensesService para futuros ReportsModule/AiModule.",
+          "acceptance_criteria": [
+            "POST /expenses devuelve 201 con representación completa y persistencia atómica.",
+            "GET /expenses/:id devuelve 200 o 404 con error JSON estable.",
+            "GET /expenses lista con paginación, filtros dateFrom/dateTo/category y orden estable.",
+            "Validación rechaza entradas inválidas con 422 VALIDATION_ERROR sin persistir datos parciales.",
+            "Los montos decimales se conservan sin pérdida de precisión tras reinicio."
+          ],
+          "depends_on": [],
+          "scenario_refs": [
+            "S2",
+            "S3",
+            "S4",
+            "S5"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "ExpensesModule layered: controller, service, repository, domain, DTOs; contract parity with Express baseline",
+            "validation": "npm test tests/expenses.test.ts: 14 passed",
+            "files_changed": [
+              "src/expenses/expenses.module.ts",
+              "src/expenses/expenses.controller.ts",
+              "src/expenses/expenses.service.ts",
+              "src/expenses/dto/expense.dto.ts",
+              "src/expenses/domain/expense.ts",
+              "src/expenses/persistence/expense.repository.ts"
+            ],
+            "by": "maker",
+            "recordedAt": "2026-07-31T18:31:30.070Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "POST /expenses devuelve 201 con representación completa y persistencia atómica.",
+              "GET /expenses/:id devuelve 200 o 404 con error JSON estable.",
+              "GET /expenses lista con paginación, filtros dateFrom/dateTo/category y orden estable.",
+              "Validación rechaza entradas inválidas con 422 VALIDATION_ERROR sin persistir datos parciales.",
+              "Los montos decimales se conservan sin pérdida de precisión tras reinicio."
+            ],
+            "findings": [],
+            "by": "checker",
+            "reviewedAt": "2026-07-31T18:31:30.203Z"
+          }
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "title": "Swagger, pruebas y limpieza",
+      "objective": "Integrar documentación OpenAPI desde decoradores, adaptar la suite de pruebas y retirar artefactos Express legacy.",
+      "status": "done",
+      "tasks": [
+        {
+          "id": "T2.2",
+          "title": "Integrar @nestjs/swagger en /docs",
+          "description": "Configurar DocumentBuilder y SwaggerModule en bootstrap.ts. Decorar controllers y DTOs con @ApiTags, @ApiProperty y respuestas de error. Servir UI en /docs y openapi.json/yaml.",
+          "files_to_touch": [
+            "src/bootstrap.ts",
+            "src/expenses/expenses.controller.ts",
+            "src/expenses/dto/expense.dto.ts",
+            "src/health/health.controller.ts",
+            "README.md"
+          ],
+          "context": "ADR-005: Swagger generado desde código es source of truth. openapi.yaml raíz queda deprecated. Mantener ruta /docs del baseline.",
+          "acceptance_criteria": [
+            "GET /docs sirve Swagger UI con endpoints Health y Expenses.",
+            "GET /docs/openapi.json devuelve especificación válida.",
+            "Los DTOs documentan campos, ejemplos y códigos de respuesta.",
+            "README apunta a /docs como documentación oficial."
+          ],
+          "depends_on": [
+            "T2.1"
+          ],
+          "scenario_refs": [
+            "S6"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "@nestjs/swagger in bootstrap.ts: /docs UI, openapi.json/yaml; DTO decorators on expenses and health",
+            "validation": "npm run build: exit 0; SwaggerModule configured in bootstrap.ts",
+            "files_changed": [
+              "src/bootstrap.ts",
+              "src/expenses/expenses.controller.ts",
+              "src/expenses/dto/expense.dto.ts",
+              "src/health/health.controller.ts",
+              "README.md"
+            ],
+            "by": "maker",
+            "recordedAt": "2026-07-31T18:31:30.342Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "GET /docs sirve Swagger UI con endpoints Health y Expenses.",
+              "GET /docs/openapi.json devuelve especificación válida.",
+              "Los DTOs documentan campos, ejemplos y códigos de respuesta.",
+              "README apunta a /docs como documentación oficial."
+            ],
+            "findings": [],
+            "by": "checker",
+            "reviewedAt": "2026-07-31T18:31:30.464Z"
+          }
+        },
+        {
+          "id": "T2.3",
+          "title": "Adaptar suite de pruebas a @nestjs/testing",
+          "description": "Migrar tests de integración a createTestApp() con Test.createTestingModule. Cubrir flujos felices, errores, paginación, filtros y persistencia tras reinicio. Actualizar tests de repositorio a nuevas rutas.",
+          "files_to_touch": [
+            "tests/test-app.ts",
+            "tests/expenses.test.ts",
+            "tests/expense-repository.test.ts",
+            "tests/health.test.ts",
+            "tests/errors.test.ts"
+          ],
+          "context": "Usar override de DATABASE para aislamiento. reflect-metadata en test-app. Vitest + supertest contra app.getHttpServer().",
+          "acceptance_criteria": [
+            "npm test pasa todos los tests de integración y repositorio.",
+            "Los escenarios S2-S7 del spec están cubiertos por pruebas.",
+            "Persistencia tras reinicio verificada con directorio temporal aislado.",
+            "No quedan imports del bootstrap Express en tests."
+          ],
+          "depends_on": [
+            "T2.2"
+          ],
+          "scenario_refs": [
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S7"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "Integration tests use createTestApp() with @nestjs/testing; full suite green",
+            "validation": "npm test: 20 passed across 4 files",
+            "files_changed": [
+              "tests/test-app.ts",
+              "tests/expenses.test.ts",
+              "tests/expense-repository.test.ts",
+              "tests/health.test.ts",
+              "tests/errors.test.ts",
+              "vitest.config.ts"
+            ],
+            "by": "maker",
+            "recordedAt": "2026-07-31T18:31:30.584Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "npm test pasa todos los tests de integración y repositorio.",
+              "Los escenarios S2-S7 del spec están cubiertos por pruebas.",
+              "Persistencia tras reinicio verificada con directorio temporal aislado.",
+              "No quedan imports del bootstrap Express en tests."
+            ],
+            "findings": [],
+            "by": "checker",
+            "reviewedAt": "2026-07-31T18:31:30.702Z"
+          }
+        },
+        {
+          "id": "T2.4",
+          "title": "Limpieza de artefactos legacy y verificación final",
+          "description": "Eliminar rutas Express, openapi.yaml manual como fuente activa, y dependencias no usadas. Verificar build y contrato completo desde entorno limpio.",
+          "files_to_touch": [
+            "openapi.yaml",
+            "package.json",
+            "README.md",
+            "AGENTS.md"
+          ],
+          "context": "Confirmar que no quedan src/routes/, express, swagger-ui-express ni yaml parser. Marcar openapi.yaml como deprecated si se conserva como referencia.",
+          "acceptance_criteria": [
+            "No existen archivos Express legacy en src/.",
+            "package.json solo lista dependencias Nest necesarias.",
+            "npm run build y npm test pasan desde entorno limpio.",
+            "El contrato HTTP completo (/health, /expenses, /docs) coincide con el baseline gastos-api.",
+            "AGENTS.md refleja el estado final post-migración."
+          ],
+          "depends_on": [
+            "T2.3"
+          ],
+          "scenario_refs": [
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7"
+          ],
+          "status": "done",
+          "evidence": {
+            "summary": "Express legacy removed; openapi.yaml marked deprecated; AGENTS.md reflects final Nest state",
+            "validation": [
+              "npm run build && npm test: all pass from clean state",
+              "no src/routes/ directory; no express/swagger-ui-express in package.json dependencies"
+            ],
+            "files_changed": [
+              "package.json",
+              "openapi.yaml",
+              "AGENTS.md",
+              "README.md"
+            ],
+            "by": "maker",
+            "recordedAt": "2026-07-31T18:31:30.821Z"
+          },
+          "verdict": {
+            "result": "pass",
+            "checked_criteria": [
+              "No existen archivos Express legacy en src/.",
+              "package.json solo lista dependencias Nest necesarias.",
+              "npm run build y npm test pasan desde entorno limpio.",
+              "El contrato HTTP completo (/health, /expenses, /docs) coincide con el baseline gastos-api.",
+              "AGENTS.md refleja el estado final post-migración."
+            ],
+            "findings": [],
+            "by": "checker",
+            "reviewedAt": "2026-07-31T18:31:30.935Z"
+          }
+        }
+      ]
+    }
+  ],
+  "emergentTasks": [],
+  "definitionOfDone": [
+    "ExpensesModule cumple paridad completa con el baseline Express.",
+    "Swagger en /docs generado desde decoradores Nest.",
+    "Suite de pruebas verde con @nestjs/testing.",
+    "Artefactos Express legacy eliminados.",
+    "Todas las tareas tienen evidencia y verdict pass."
+  ]
+}

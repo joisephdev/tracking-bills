@@ -8,6 +8,11 @@
       "status": "completed"
     },
     {
+      "id": "nestjs-migration",
+      "title": "Migración de la API de gastos a NestJS",
+      "status": "completed"
+    },
+    {
       "id": "proto-first-contracts",
       "title": "Contratos proto-first como única fuente de verdad de la API",
       "status": "active"

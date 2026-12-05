@@ -1,0 +1,149 @@
+{
+  "sprint": {
+    "n": 1,
+    "slug": "bootstrap-nestjs",
+    "title": "Bootstrap NestJS, arquitectura modular y fundación",
+    "objective": "Establecer la fundación NestJS con módulos globales, manejo de errores, salud del servicio y documentación de arquitectura para extensión futura."
+  },
+  "phases": [
+    {
+      "id": "P1",
+      "title": "Bootstrap NestJS y módulos globales",
+      "objective": "Reemplazar el bootstrap Express por NestJS con configuración por entorno y persistencia SQLite inyectable.",
+      "tasks": [
+        {
+          "id": "T1.1",
+          "title": "Bootstrap NestJS y AppModule raíz",
+          "description": "Instalar dependencias NestJS, configurar nest-cli.json y tsconfig con decoradores, crear main.ts, app.module.ts y bootstrap.ts compartido. Retirar el entrypoint Express legacy.",
+          "files_to_touch": [
+            "package.json",
+            "nest-cli.json",
+            "tsconfig.json",
+            "src/main.ts",
+            "src/app.module.ts",
+            "src/bootstrap.ts"
+          ],
+          "context": "Migración in-place (ADR-001). Usar @nestjs/platform-express. Scripts: npm run dev (nest start --watch), npm run build, npm run start. No crear subproyecto con nest new.",
+          "acceptance_criteria": [
+            "El proyecto compila con nest build sin errores TypeScript.",
+            "main.ts arranca AppModule y aplica configureApp con el filtro global.",
+            "No quedan entrypoints Express (src/index.ts, src/app.ts) ni dependencias express en package.json.",
+            "README documenta los comandos NestJS de arranque."
+          ],
+          "depends_on": [],
+          "scenario_refs": ["S1"]
+        },
+        {
+          "id": "T1.2",
+          "title": "ConfigModule y DatabaseModule globales",
+          "description": "Implementar AppConfigModule con @nestjs/config para PORT, NODE_ENV y DATABASE_PATH. Crear DatabaseModule global con provider DATABASE (node:sqlite) y ciclo de vida onModuleDestroy.",
+          "files_to_touch": [
+            "src/config/config.module.ts",
+            "src/config/configuration.ts",
+            "src/database/database.module.ts",
+            "src/database/database.provider.ts",
+            "src/database/database.lifecycle.ts",
+            "src/database/database.constants.ts",
+            ".env.example"
+          ],
+          "context": "Conservar SQLite y esquema idempotente (ADR-002). DATABASE_PATH por defecto data/tracking-bills.sqlite; :memory: en NODE_ENV=test. Montos siempre como texto decimal.",
+          "acceptance_criteria": [
+            "ConfigService expone port, nodeEnv y databasePath desde variables de entorno.",
+            "DatabaseModule es @Global() y exporta el token DATABASE.",
+            "openDatabase aplica el esquema expenses idempotentemente.",
+            "Al cerrar la app, la conexión SQLite se cierra en onModuleDestroy."
+          ],
+          "depends_on": ["T1.1"],
+          "scenario_refs": ["S3"]
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "title": "Errores, salud y documentación de arquitectura",
+      "objective": "Preservar el contrato JSON de errores del baseline Express y documentar la arquitectura modular para agentes y futuros módulos.",
+      "tasks": [
+        {
+          "id": "T1.3",
+          "title": "AppExceptionFilter y HealthModule",
+          "description": "Implementar AppException con códigos NOT_FOUND, VALIDATION_ERROR, PERSISTENCE_UNAVAILABLE e INTERNAL_ERROR. Registrar AppExceptionFilter global. Crear HealthModule con GET /health.",
+          "files_to_touch": [
+            "src/common/exceptions/app.exception.ts",
+            "src/common/exceptions/app-exception.filter.ts",
+            "src/health/health.module.ts",
+            "src/health/health.controller.ts",
+            "tests/health.test.ts",
+            "tests/errors.test.ts",
+            "tests/test-app.ts"
+          ],
+          "context": "Validación en service layer en sprints posteriores (ADR-004). El filtro debe normalizar NotFoundException de rutas desconocidas al formato { error: { code, message } } sin stack trace. Tests usan createTestApp() con @nestjs/testing.",
+          "acceptance_criteria": [
+            "GET /health devuelve 200 con status ok y timestamp ISO.",
+            "Rutas desconocidas devuelven 404 con code NOT_FOUND y mensaje estable.",
+            "Errores no exponen stack trace al cliente.",
+            "tests/health.test.ts y tests/errors.test.ts pasan contra la app Nest."
+          ],
+          "depends_on": ["T1.2"],
+          "scenario_refs": ["S1", "S5"]
+        },
+        {
+          "id": "T1.4",
+          "title": "Documentar arquitectura modular en AGENTS.md",
+          "description": "Crear AGENTS.md con mapa de módulos, capas (Controller → Service → Repository + domain), convenciones de extensión, ADRs y guía para nuevos módulos. Crear symlink CLAUDE.md → AGENTS.md.",
+          "files_to_touch": [
+            "AGENTS.md",
+            "CLAUDE.md",
+            "README.md"
+          ],
+          "context": "Monolito modular con capas por feature (ADR-003, ADR-006). Documentar cómo agregar Users, AI, Reports. Incluir tabla de responsabilidades por capa, contrato HTTP y comandos de desarrollo.",
+          "acceptance_criteria": [
+            "AGENTS.md describe AppModule, módulos actuales y layout src/ por capas.",
+            "AGENTS.md incluye pasos para agregar un feature module con nest g module.",
+            "CLAUDE.md es symlink a AGENTS.md.",
+            "README referencia AGENTS.md como guía de arquitectura.",
+            "Los ADRs 001-006 están resumidos en AGENTS.md."
+          ],
+          "depends_on": ["T1.3"],
+          "scenario_refs": ["S8"]
+        }
+      ]
+    }
+  ],
+  "definitionOfDone": [
+    "NestJS arranca con AppModule, ConfigModule y DatabaseModule globales.",
+    "GET /health y errores 404 cumplen el contrato JSON del baseline Express.",
+    "AGENTS.md y CLAUDE.md documentan la arquitectura modular y extensión futura.",
+    "Todas las tareas tienen evidencia registrada y verdict pass.",
+    "No queda código Express legacy en src/."
+  ],
+  "scenarios": [
+    {
+      "id": "S1",
+      "requirement": "R2",
+      "given": "El servicio NestJS está en ejecución",
+      "when": "Un cliente consulta GET /health",
+      "then": "Recibe 200 con status ok y timestamp ISO"
+    },
+    {
+      "id": "S3",
+      "requirement": "R3",
+      "given": "Existe un gasto persistido",
+      "when": "El cliente consulta GET /expenses/:id tras reiniciar el servicio",
+      "then": "Recibe 200 con la misma representación del gasto"
+    },
+    {
+      "id": "S5",
+      "requirement": "R4",
+      "given": "El cliente envía datos inválidos o consulta un ID inexistente",
+      "when": "Invoca POST /expenses o GET /expenses/:id",
+      "then": "Recibe el código y cuerpo JSON de error documentado sin persistir datos parciales"
+    },
+    {
+      "id": "S8",
+      "requirement": "R7",
+      "given": "Un agente o contribuidor consulta AGENTS.md",
+      "when": "Necesita agregar un módulo o entender las capas del proyecto",
+      "then": "Encuentra el mapa de módulos, responsabilidades por capa y pasos para extender la aplicación"
+    }
+  ]
+}
